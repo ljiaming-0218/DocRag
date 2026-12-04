@@ -50,6 +50,11 @@ def json_response(route: Route, data, status: int = 200):
     )
 
 
+def route_smoke_api(page, handle):
+    page.route("**/*", handle)
+    page.route("**/research-tasks/history", lambda route: json_response(route, []))
+
+
 def test_frontend_complete_smoke():
     errors = []
     document = {
@@ -116,7 +121,7 @@ def test_frontend_complete_smoke():
             if message.type == "error"
             else None,
         )
-        page.route("**/*", handle)
+        route_smoke_api(page, handle)
         page.goto(base_url, wait_until="networkidle")
 
         page.locator("#usernameInput").fill("smoke-user")
@@ -244,7 +249,7 @@ def test_frontend_knowledge_base_smoke():
             if message.type == "error"
             else None,
         )
-        page.route("**/*", handle)
+        route_smoke_api(page, handle)
         page.goto(base_url, wait_until="networkidle")
 
         page.locator("#usernameInput").fill("smoke-user")
@@ -326,7 +331,7 @@ def test_frontend_user_switch_clears_draft_and_error_state():
         page = browser.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(base_url, wait_until="networkidle")
-        page.route("**/*", handle)
+        route_smoke_api(page, handle)
 
         page.locator("#usernameInput").fill("first")
         page.locator("#passwordInput").fill("password-123")
@@ -424,7 +429,7 @@ def test_frontend_multi_pdf_upload_is_sequential(tmp_path: Path):
             if message.type == "error"
             else None,
         )
-        page.route("**/*", handle)
+        route_smoke_api(page, handle)
         page.goto(base_url, wait_until="networkidle")
 
         page.locator("#usernameInput").fill("batch-user")
