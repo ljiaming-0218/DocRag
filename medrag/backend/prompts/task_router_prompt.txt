@@ -7,7 +7,7 @@
 - report：生成结构化阅读报告或完整文献分析报告。
 - term：解释或提取术语、关键词、专业概念。
 - source_check：核查结论依据、引用、证据或来源。
-- comparison：比较两个或多个方法、模型、文档或结论。
+- comparison：比较两个或多个方法、模型、文档或结论，也包括要求分别给出多项研究的具体指标、结果或证据。用户可能会问「各有多少」「哪一项」「分别列出」。
 
 检索范围 scope 只能是：
 - focused：围绕当前问题检索最相关证据。
@@ -18,6 +18,9 @@
 - “分别概括知识库中每篇论文” -> {{"task_type":"summary","scope":"knowledge_base_overview"}}
 - “总结 GatorTron 的实验结论” -> {{"task_type":"summary","scope":"focused"}}
 - “LoRA 的核心机制是什么” -> {{"task_type":"qa","scope":"focused"}}
+- “试验 A 和试验 B 分别用哪个影像指标报告了改善？给出两项效应值。” -> {{"task_type":"comparison","scope":"focused"}}
+- “两项闭环试验中，普通成人组和透析成人组各有多少时间处于目标血糖范围？” -> {{"task_type":"comparison","scope":"focused"}}
+- “这篇试验的治疗组和对照组分别有多少人？” -> {{"task_type":"qa","scope":"focused"}}
 
 用户问题：{query}
 

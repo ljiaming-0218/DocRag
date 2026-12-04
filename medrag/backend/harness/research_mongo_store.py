@@ -12,6 +12,13 @@ from harness.research_task import ResearchTask
 from stores.database import get_database
 
 
+HISTORY_FIELDS = {
+    "_id": 0, "task_id": 1, "kb_id": 1, "query": 1, "status": 1,
+    "created_at": 1, "parent_task_id": 1, "research_session_id": 1,
+    "research_session_title": 1,
+}
+
+
 class ResearchLeaseLostError(RuntimeError):
     pass
 
@@ -37,9 +44,61 @@ class MongoResearchTaskStore:
     async def create_indexes(self):
         await self.tasks.create_index("task_id", unique=True)
         await self.tasks.create_index([("owner_id", 1), ("created_at", -1)])
+        await self.tasks.create_index([("owner_id", 1), ("research_session_id", 1), ("created_at", 1), ("task_id", 1)])
         await self.tasks.create_index([("status", 1), ("lease_until", 1)])
         await self.events.create_index([("task_id", 1), ("action_id", 1)], unique=True)
         await self.evidence.create_index([("task_id", 1), ("evidence_id", 1)], unique=True)
+
+    async def backfill_research_sessions(self):
+        """Recover existing parent chains using only owner-scoped metadata."""
+        tasks = self.tasks
+        fields = {**HISTORY_FIELDS, "owner_id": 1, "followup_context.root_question": 1}
+        async for row in tasks.find({"research_session_id": None}, fields):
+            owner = row["owner_id"]
+            title = (row.get("followup_context") or {}).get("root_question") or row["query"]
+            path = [row["task_id"]]
+            parent_id = row.get("parent_task_id")
+            session_id = row["task_id"]
+            while parent_id and parent_id not in path:
+                session_id = parent_id
+                parent = await tasks.find_one({"owner_id": owner, "task_id": parent_id}, fields)
+                if parent is None or parent["kb_id"] != row["kb_id"]:
+                    break
+                if parent.get("research_session_id"):
+                    session_id = parent["research_session_id"]
+                    title = parent.get("research_session_title") or title
+                    break
+                path.append(parent_id)
+                if not parent.get("parent_task_id"):
+                    title = parent["query"] or title
+                parent_id = parent.get("parent_task_id")
+            await tasks.update_many(
+                {"owner_id": owner, "task_id": {"$in": path}, "research_session_id": None},
+                {"$set": {"research_session_id": session_id, "research_session_title": title}},
+            )
+
+    async def list_sessions_for_user(self, user_id, limit):
+        cursor = await self.tasks.aggregate([
+            {"$match": {"owner_id": user_id}},
+            {"$sort": {"created_at": -1, "task_id": -1}},
+            {"$project": HISTORY_FIELDS},
+            {"$group": {
+                "_id": {"$ifNull": ["$research_session_id", "$task_id"]},
+                "latest": {"$first": "$$ROOT"}, "round_count": {"$sum": 1},
+            }},
+            {"$sort": {"latest.created_at": -1, "latest.task_id": -1}},
+            {"$limit": limit},
+            {"$project": {"_id": 0, "research_session_id": "$_id", "latest": 1, "round_count": 1}},
+        ])
+        return await cursor.to_list()
+
+    async def list_session_rounds_for_user(self, user_id, research_session_id):
+        return await self.tasks.find(
+            {"owner_id": user_id, "$or": [
+                {"research_session_id": research_session_id},
+                {"research_session_id": None, "task_id": research_session_id},
+            ]}, HISTORY_FIELDS,
+        ).sort([("created_at", 1), ("task_id", 1)]).to_list()
 
     @staticmethod
     def _state(task):
@@ -49,6 +108,8 @@ class MongoResearchTaskStore:
         return state
 
     async def add(self, task):
+        task.research_session_id = task.research_session_id or task.task_id
+        task.research_session_title = task.research_session_title or task.query
         async with get_database().client.start_session() as session:
             async with await session.start_transaction():
                 await self.tasks.insert_one(
@@ -137,11 +198,15 @@ class MongoResearchTaskStore:
         return result.matched_count == 1
 
     async def checkpoint(self, task, worker_id, token):
+        state = self._state(task)
+        # Immutable grouping metadata may have been backfilled after this worker loaded the task.
+        state.pop("research_session_id")
+        state.pop("research_session_title")
         async with get_database().client.start_session() as session:
             async with await session.start_transaction():
                 result = await self.tasks.update_one(
                     self._fence(task.task_id, worker_id, token),
-                    {"$set": {**self._state(task), "updated_at": datetime.now(timezone.utc)}}, session=session,
+                    {"$set": {**state, "updated_at": datetime.now(timezone.utc)}}, session=session,
                 )
                 if result.matched_count != 1:
                     raise ResearchLeaseLostError("research lease lost before checkpoint")

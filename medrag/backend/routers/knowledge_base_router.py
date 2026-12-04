@@ -15,6 +15,7 @@ from services.knowledge_base_service import (
     remove_document_from_knowledge_base,
     remove_knowledge_base,
 )
+from services.pdf_review_index_service import IndexConflict
 
 router = APIRouter(
     prefix="/knowledge-bases",
@@ -174,5 +175,7 @@ async def remove_document_from_knowledge_base_endpoint(
             kb_id,
             document_id,
         )
+    except IndexConflict as error:
+        raise APIError(409, "KNOWLEDGE_BASE_DOCUMENT_INDEX_BUSY", str(error)) from error
     except (ValueError, LookupError, PermissionError) as error:
         _raise_api_error(error)

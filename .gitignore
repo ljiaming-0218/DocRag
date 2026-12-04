@@ -13,3 +13,4 @@ medrag/backend/env.hf.*
 *.log
 tmp/
 eval/runs/
+/docrag-pdf-review-qa/

@@ -1,0 +1,704 @@
+{
+  "dataset_id": "t2d-cross-document-v2",
+  "case_count": 16,
+  "cases": [
+    {
+      "case_id": "T2D-X2-01",
+      "scenario": "single_turn",
+      "category": "basic",
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "这两项闭环试验各个干预期用了多久？",
+      "reference_answer": "非透析成人试验每期 8 周，透析成人试验每期 20 天。",
+      "gold_evidence": [
+        {
+          "claim": "每期 8 周。",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "underwent two 8-week periods"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 7,
+              "text": "during two 8-week periods of unrestricted living"
+            }
+          ],
+          "evidence_id": "T2D-X2-01-E1"
+        },
+        {
+          "claim": "每期 20 天。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "underwent two 20-day periods of unrestricted living"
+            }
+          ],
+          "evidence_id": "T2D-X2-01-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-02",
+      "scenario": "single_turn",
+      "category": "basic",
+      "document_keys": [
+        "PMC7864599",
+        "PMC8202417"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "SUGAR-DM-HF 和 DAPA-LVH 各用了哪种药物作为实验干预？",
+      "reference_answer": "SUGAR-DM-HF 用恩格列净，DAPA-LVH 用达格列净。",
+      "gold_evidence": [
+        {
+          "claim": "恩格列净。",
+          "alternatives": [
+            {
+              "document_key": "PMC7864599",
+              "page": 2,
+              "text": "empagliflozin 10 mg once daily or matching placebo"
+            }
+          ],
+          "evidence_id": "T2D-X2-02-E1"
+        },
+        {
+          "claim": "达格列净。",
+          "alternatives": [
+            {
+              "document_key": "PMC8202417",
+              "page": 1,
+              "text": "dapagliflozin 10 mg once daily or placebo"
+            }
+          ],
+          "evidence_id": "T2D-X2-02-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-03",
+      "scenario": "single_turn",
+      "category": "basic",
+      "document_keys": [
+        "PMC7066511",
+        "PMC8851329"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "手机上传血糖并有医生反馈的试验，以及低碳水辅导加 CGM 的项目，各随访了多久来比较 HbA1c？",
+      "reference_answer": "手机反馈试验 3 个月，营养辅导加 CGM 项目 12 个月。",
+      "gold_evidence": [
+        {
+          "claim": "3 个月。",
+          "alternatives": [
+            {
+              "document_key": "PMC7066511",
+              "page": 1,
+              "text": "at baseline and 3 months, both groups had anthropometry and blood tests"
+            }
+          ],
+          "evidence_id": "T2D-X2-03-E1"
+        },
+        {
+          "claim": "12 个月。",
+          "alternatives": [
+            {
+              "document_key": "PMC8851329",
+              "page": 1,
+              "text": "mean change in hba1c levels from baseline to 12 months"
+            }
+          ],
+          "evidence_id": "T2D-X2-03-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-04",
+      "scenario": "single_turn",
+      "category": "basic",
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "非透析成人和透析成人两项闭环试验，主要终点各用哪个目标血糖范围？",
+      "reference_answer": "非透析成人为 3.9–10.0 mmol/L，透析成人为 5.6–10.0 mmol/L。",
+      "gold_evidence": [
+        {
+          "claim": "3.9–10.0 mmol/L。",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "target glucose range (3.9-10.0 mmol l-1)"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 2,
+              "text": "target glucose range of 3.9-10.0 mmol l-1"
+            }
+          ],
+          "evidence_id": "T2D-X2-04-E1"
+        },
+        {
+          "claim": "5.6–10.0 mmol/L。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "time in target glucose range (5.6-10.0 mmol l-1)"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 2,
+              "text": "target glucose range between 5.6 and 10.0 mmol l-1"
+            }
+          ],
+          "evidence_id": "T2D-X2-04-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-05",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "document_keys": [
+        "PMC12021704",
+        "PMC11153305"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "GLoW 和每月模拟禁食试验，12 个月 HbA1c 组间差分别是多少？哪项达到统计显著？",
+      "reference_answer": "GLoW −0.84 mmol/mol，p=0.44，未达显著。模拟禁食 −3.2 mmol/mol，p=0.04，达到显著。",
+      "gold_evidence": [
+        {
+          "claim": "GLoW 12 个月 HbA1c 组间差为 −0.84 mmol/mol，p=0.44，未达显著。",
+          "alternatives": [
+            {
+              "document_key": "PMC12021704",
+              "page": 1,
+              "text": "difference: -0.84 [95% ci -2.99, 1.31] mmol/mol, p=0.44"
+            },
+            {
+              "document_key": "PMC12021704",
+              "page": 5,
+              "text": "difference: -0.84 [95% ci -2.99, 1.31] mmol/mol, p=0.44"
+            }
+          ],
+          "evidence_id": "T2D-X2-05-E1"
+        },
+        {
+          "claim": "模拟禁食试验 12 个月的 HbA1c 治疗效应为 −3.2 mmol/mol，p=0.04。",
+          "alternatives": [
+            {
+              "document_key": "PMC11153305",
+              "page": 1,
+              "text": "hba1c (-3.2 mmol/mol; 95% ci -6.2, -0.2 and -0.3%; 95% ci -0.6, -0.0; p=0.04"
+            },
+            {
+              "document_key": "PMC11153305",
+              "page": 8,
+              "text": "-3.2 (-6.2, -0.2) 0.04"
+            }
+          ],
+          "evidence_id": "T2D-X2-05-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-06",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "两项全自动闭环研究中，各自的闭环期和标准胰岛素对照期的主要 TIR 分别是多少？",
+      "reference_answer": "非透析成人为 66.3% 和 32.3%；透析成人为 52.8% 和 37.7%。",
+      "gold_evidence": [
+        {
+          "claim": "普通成人闭环期 TIR 为 66.3%，对照期为 32.3%。",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "66.3% ± 14.9% with closedloop therapy versus 32.3% ± 24.7%"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 2,
+              "text": "66.3% ± 14.9% versus 32.3% ± 24.7%"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 4,
+              "text": "66.3 (14.9) 32.3 (24.7)"
+            }
+          ],
+          "evidence_id": "T2D-X2-06-E1"
+        },
+        {
+          "claim": "透析成人的主终点 TIR 为闭环 52.8%、标准胰岛素治疗 37.7%。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5%"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 2,
+              "text": "52.8 ± 12.5% versus 37.7 ± 20.5% for closedloop versus control"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 3,
+              "text": "5.6-10.0 mmol l-1 a 52.8 (12.5) 37.7 (20.5)"
+            }
+          ],
+          "evidence_id": "T2D-X2-06-E2"
+        }
+      ],
+      "grading_note": "讨论中的约数、不同目标范围的敏感性分析及干预末日数值都不能替代主要终点。"
+    },
+    {
+      "case_id": "T2D-X2-07",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "document_keys": [
+        "PMC7066511",
+        "PMC8851329"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "手机反馈与低碳水辅导加 CGM 两项研究，各报告了多少额外 HbA1c 降幅，测量时间点是什么？",
+      "reference_answer": "手机反馈 3 个月多降 0.30 个百分点；低碳水辅导加 CGM 12 个月多降 0.41 个百分点。",
+      "gold_evidence": [
+        {
+          "claim": "手机反馈试验 3 个月 HbA1c 相对对照降低 0.30 个百分点。",
+          "alternatives": [
+            {
+              "document_key": "PMC7066511",
+              "page": 1,
+              "text": "adjusted mean difference to control -0.30%"
+            },
+            {
+              "document_key": "PMC7066511",
+              "page": 7,
+              "text": "of change in hba1c between the two groups was -0.30%"
+            }
+          ],
+          "evidence_id": "T2D-X2-07-E1"
+        },
+        {
+          "claim": "低碳水辅导加 CGM 项目 12 个月的相对降幅是 0.41 个百分点。",
+          "alternatives": [
+            {
+              "document_key": "PMC8851329",
+              "page": 1,
+              "text": "hba1c decreased by 0.41% (4.5 mmol/mol; p=.04) more from baseline to 12 months"
+            },
+            {
+              "document_key": "PMC8851329",
+              "page": 6,
+              "text": "hba1c level decreased by 0.41% (4.5 mmol/mol; p=.04) more from baseline to 12 months"
+            }
+          ],
+          "evidence_id": "T2D-X2-07-E2"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-08",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "document_keys": [
+        "PMC7864599",
+        "PMC8202417"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "分别给出 SUGAR-DM-HF 的左室收缩末期容积指数和 DAPA-LVH 的绝对左室质量相对安慰剂的效应量。",
+      "reference_answer": "SUGAR-DM-HF 降低 6.0 mL/m²，DAPA-LVH 降低 2.82 g。",
+      "gold_evidence": [
+        {
+          "claim": "SUGAR-DM-HF 左室收缩末期容积指数相对安慰剂降低 6.0 mL/m²。",
+          "alternatives": [
+            {
+              "document_key": "PMC7864599",
+              "page": 1,
+              "text": "reduced lv endsystolic volume index by 6.0 (95% ci, -10.8 to -1.2) ml/m2"
+            }
+          ],
+          "evidence_id": "T2D-X2-08-E1"
+        },
+        {
+          "claim": "DAPA-LVH 比安慰剂多降低左室质量 2.82 g。",
+          "alternatives": [
+            {
+              "document_key": "PMC8202417",
+              "page": 1,
+              "text": "absolute mean change of -2.82g"
+            },
+            {
+              "document_key": "PMC8202417",
+              "page": 3,
+              "text": "absolute mean difference of -2.82 g"
+            }
+          ],
+          "evidence_id": "T2D-X2-08-E2"
+        }
+      ],
+      "grading_note": "DAPA-LVH 干预组自身的 −3.95 g 不能代替组间差 −2.82 g。"
+    },
+    {
+      "case_id": "T2D-X2-09",
+      "scenario": "single_turn",
+      "category": "synthesis",
+      "document_keys": [
+        "PMC9477920",
+        "PMC8065815",
+        "PMC7039597"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "三篇饮食试验各取一项结果：限时进食的正常血糖时间、地中海饮食相对基线的 IL-6 改变、低能量全代餐 12 个月的两组减重。",
+      "reference_answer": "15.1 对 12.2 小时/天；IL-6 下降 49%；干预组与对照组分别减重 9.8、5.6 kg。",
+      "gold_evidence": [
+        {
+          "claim": "限时进食期正常血糖时间 15.1 小时/天，对照期 12.2 小时/天。",
+          "alternatives": [
+            {
+              "document_key": "PMC9477920",
+              "page": 1,
+              "text": "normoglycaemic range (15.1±0.8 vs 12.2±1.1 h per day"
+            },
+            {
+              "document_key": "PMC9477920",
+              "page": 5,
+              "text": "tre compared with con (15.1±0.8 vs 12.2±1.1 h per day"
+            }
+          ],
+          "evidence_id": "T2D-X2-09-E1"
+        },
+        {
+          "claim": "地中海饮食干预后 IL-6 相对基线下降 49%。",
+          "alternatives": [
+            {
+              "document_key": "PMC8065815",
+              "page": 1,
+              "text": "cytokine il-6 (by 49%"
+            },
+            {
+              "document_key": "PMC8065815",
+              "page": 8,
+              "text": "cytokine il-6 were significantly decreased (by 49%"
+            }
+          ],
+          "evidence_id": "T2D-X2-09-E2"
+        },
+        {
+          "claim": "低能量全代餐试验 12 个月，干预组减重 9.8 kg，对照组 5.6 kg。",
+          "alternatives": [
+            {
+              "document_key": "PMC7039597",
+              "page": 1,
+              "text": "mean weight loss at 12 months was 9.8 kg (sd 4.9) in the intervention and 5.6 kg"
+            },
+            {
+              "document_key": "PMC7039597",
+              "page": 5,
+              "text": "mean change at 12 months -9.8±4.9 -5.6±6.1"
+            }
+          ],
+          "evidence_id": "T2D-X2-09-E3"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-10",
+      "scenario": "single_turn",
+      "category": "synthesis",
+      "document_keys": [
+        "PMC8867069",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "请分别报告实时 FGM 和透析全自动闭环试验的主要 TIR 数值以及各自对照。",
+      "reference_answer": "实时 FGM 组变化 +6.5 个百分点，回顾式 FGM 组 −1.1 个百分点；透析闭环期 TIR 52.8%，标准胰岛素治疗期 37.7%。",
+      "gold_evidence": [
+        {
+          "claim": "实时 FGM 组 TIR 增加 6.5 个百分点，回顾式 FGM 组减少 1.1 个百分点。",
+          "alternatives": [
+            {
+              "document_key": "PMC8867069",
+              "page": 1,
+              "text": "in the realtime fgm group (6.5%) compared with the retrospective fgm group (-1.1%)"
+            }
+          ],
+          "evidence_id": "T2D-X2-10-E1"
+        },
+        {
+          "claim": "透析成人的主终点 TIR 为闭环 52.8%、标准胰岛素治疗 37.7%。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5%"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 2,
+              "text": "52.8 ± 12.5% versus 37.7 ± 20.5% for closedloop versus control"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 3,
+              "text": "5.6-10.0 mmol l-1 a 52.8 (12.5) 37.7 (20.5)"
+            }
+          ],
+          "evidence_id": "T2D-X2-10-E2"
+        }
+      ],
+      "grading_note": "FGM 数字是相对基线的变化，透析闭环数字是各时段 TIR 水平，不能直接相减比较两个技术。"
+    },
+    {
+      "case_id": "T2D-X2-11",
+      "scenario": "single_turn",
+      "category": "comparison_limits",
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "普通成人和透析成人各自试验采用的目标血糖范围一样吗？能直接按 TIR 百分比说哪一组控制更好吗？",
+      "reference_answer": "范围不同，分别为 3.9–10.0 和 5.6–10.0 mmol/L。人群也不同，不能据此直接判定哪组控制更好。",
+      "gold_evidence": [
+        {
+          "claim": "普通成人的目标范围为 3.9–10.0 mmol/L。",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "target glucose range (3.9-10.0 mmol l-1)"
+            }
+          ],
+          "evidence_id": "T2D-X2-11-E1"
+        },
+        {
+          "claim": "透析成人的目标范围为 5.6–10.0 mmol/L。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "time in target glucose range (5.6-10.0 mmol l-1)"
+            }
+          ],
+          "evidence_id": "T2D-X2-11-E2"
+        }
+      ],
+      "grading_note": "‘不能直接比较’是由口径和人群差异推出的判断，不额外要求论文有相同句子。"
+    },
+    {
+      "case_id": "T2D-X2-12",
+      "scenario": "single_turn",
+      "category": "comparison_limits",
+      "document_keys": [
+        "PMC7864599",
+        "PMC8202417"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "comparison",
+      "answerable": true,
+      "question": "SUGAR-DM-HF 与 DAPA-LVH 使用的是同一个主要心脏影像指标吗？可以直接比较这两项效应量的大小吗？",
+      "reference_answer": "不是。同一比较中，SUGAR-DM-HF 的左室收缩末期容积指数以 mL/m² 计，DAPA-LVH 的绝对左室质量以 g 计，效应量大小不能直接比较。",
+      "gold_evidence": [
+        {
+          "claim": "SUGAR-DM-HF 左室收缩末期容积指数相对安慰剂降低 6.0 mL/m²。",
+          "alternatives": [
+            {
+              "document_key": "PMC7864599",
+              "page": 1,
+              "text": "reduced lv endsystolic volume index by 6.0 (95% ci, -10.8 to -1.2) ml/m2"
+            }
+          ],
+          "evidence_id": "T2D-X2-12-E1"
+        },
+        {
+          "claim": "DAPA-LVH 比安慰剂多降低左室质量 2.82 g。",
+          "alternatives": [
+            {
+              "document_key": "PMC8202417",
+              "page": 1,
+              "text": "absolute mean change of -2.82g"
+            },
+            {
+              "document_key": "PMC8202417",
+              "page": 3,
+              "text": "absolute mean difference of -2.82 g"
+            }
+          ],
+          "evidence_id": "T2D-X2-12-E2"
+        }
+      ],
+      "grading_note": "只问本题所指的影像结果，不要求列全 SUGAR-DM-HF 共主要终点。"
+    },
+    {
+      "case_id": "T2D-X2-13",
+      "scenario": "single_turn",
+      "category": "qa_control",
+      "document_keys": [
+        "PMC7864599",
+        "PMC8202417"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "qa",
+      "answerable": true,
+      "question": "DAPA-LVH 相对安慰剂的左室质量效应是多少？",
+      "reference_answer": "−2.82 g。",
+      "gold_evidence": [
+        {
+          "claim": "DAPA-LVH 比安慰剂多降低左室质量 2.82 g。",
+          "alternatives": [
+            {
+              "document_key": "PMC8202417",
+              "page": 1,
+              "text": "absolute mean change of -2.82g"
+            },
+            {
+              "document_key": "PMC8202417",
+              "page": 3,
+              "text": "absolute mean difference of -2.82 g"
+            }
+          ],
+          "evidence_id": "T2D-X2-13-E1"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-14",
+      "scenario": "single_turn",
+      "category": "qa_control",
+      "document_keys": [
+        "PMC12021704",
+        "PMC11153305"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "qa",
+      "answerable": true,
+      "question": "GLoW 试验的 12 个月 HbA1c 组间改善显著吗？给出差值。",
+      "reference_answer": "未达到统计显著，组间差为 −0.84 mmol/mol，p=0.44。",
+      "gold_evidence": [
+        {
+          "claim": "GLoW 12 个月 HbA1c 组间差为 −0.84 mmol/mol，p=0.44，未达显著。",
+          "alternatives": [
+            {
+              "document_key": "PMC12021704",
+              "page": 1,
+              "text": "difference: -0.84 [95% ci -2.99, 1.31] mmol/mol, p=0.44"
+            },
+            {
+              "document_key": "PMC12021704",
+              "page": 5,
+              "text": "difference: -0.84 [95% ci -2.99, 1.31] mmol/mol, p=0.44"
+            }
+          ],
+          "evidence_id": "T2D-X2-14-E1"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-15",
+      "scenario": "single_turn",
+      "category": "qa_control",
+      "document_keys": [
+        "PMC9477920",
+        "PMC8065815",
+        "PMC7039597"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "qa",
+      "answerable": true,
+      "question": "低能量全代餐那篇论文，干预组和对照组在 12 个月分别减重多少？",
+      "reference_answer": "干预组 9.8 kg，对照组 5.6 kg。",
+      "gold_evidence": [
+        {
+          "claim": "低能量全代餐试验 12 个月，干预组减重 9.8 kg，对照组 5.6 kg。",
+          "alternatives": [
+            {
+              "document_key": "PMC7039597",
+              "page": 1,
+              "text": "mean weight loss at 12 months was 9.8 kg (sd 4.9) in the intervention and 5.6 kg"
+            },
+            {
+              "document_key": "PMC7039597",
+              "page": 5,
+              "text": "mean change at 12 months -9.8±4.9 -5.6±6.1"
+            }
+          ],
+          "evidence_id": "T2D-X2-15-E1"
+        }
+      ]
+    },
+    {
+      "case_id": "T2D-X2-16",
+      "scenario": "single_turn",
+      "category": "qa_control",
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ],
+      "retrieval_scope": "selected_documents",
+      "expected_task_type": "qa",
+      "answerable": true,
+      "question": "透析成人的全自动闭环试验中，闭环期与标准胰岛素治疗期的主要 TIR 数值分别是多少？",
+      "reference_answer": "闭环期 52.8%，标准胰岛素治疗期 37.7%。",
+      "gold_evidence": [
+        {
+          "claim": "透析成人的主终点 TIR 为闭环 52.8%、标准胰岛素治疗 37.7%。",
+          "alternatives": [
+            {
+              "document_key": "PMC8363503",
+              "page": 1,
+              "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5%"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 2,
+              "text": "52.8 ± 12.5% versus 37.7 ± 20.5% for closedloop versus control"
+            },
+            {
+              "document_key": "PMC8363503",
+              "page": 3,
+              "text": "5.6-10.0 mmol l-1 a 52.8 (12.5) 37.7 (20.5)"
+            }
+          ],
+          "evidence_id": "T2D-X2-16-E1"
+        }
+      ],
+      "grading_note": "这是同一篇研究内的两组比较，按单文献事实问答评分。"
+    }
+  ]
+}

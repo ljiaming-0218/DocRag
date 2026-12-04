@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from services.document_service import get_existing_document_for_user
+from services.document_service import get_searchable_document_for_user as get_existing_document_for_user
+from config import LEGACY_CHROMA_ENABLED
+from services.review_retrieval_service import find_review_documents
 from services.knowledge_base_service import (
     get_knowledge_base_for_user,
     resolve_knowledge_base_scope,
@@ -117,6 +119,12 @@ async def list_conversations(
             limit=limit,
             kb_id=kb_id,
         )
+    if not LEGACY_CHROMA_ENABLED and document_id is None and kb_id is None:
+        active_ids = {row["_id"] for row in await find_review_documents(user_id, limit=None)}
+        conversations = [
+            row for row in conversations
+            if not row.get("document_id") or row["document_id"] in active_ids
+        ]
     results = []
 
     for conversation in conversations:

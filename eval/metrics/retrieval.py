@@ -9,6 +9,20 @@ from collections import defaultdict
 from statistics import median
 
 
+_INLINE_MATH = re.compile(
+    r"(?<![\\$])\$(?!\$)((?:\\.|[^$\\\n])+)\$(?!\$)"
+)
+_LATEX_STYLE = re.compile(r"\\(?:mathrm|mathbf|mathit|text|scriptstyle|displaystyle|left|right)\b")
+
+
+def _normalize_inline_math(match: re.Match[str]) -> str:
+    content = match.group(1)
+    content = _LATEX_STYLE.sub("", content)
+    content = re.sub(r"\\pm(?![A-Za-z])", "±", content.replace(r"\%", "%"))
+    # Remove grouping and layout spaces emitted inside MinerU math spans.
+    return re.sub(r"[{}\s]", "", content)
+
+
 def normalize_evidence_text(text: str) -> str:
     """Normalize PDF and chunk text without changing its semantic content."""
     normalized = unicodedata.normalize("NFKC", text or "")
@@ -17,7 +31,9 @@ def normalize_evidence_text(text: str) -> str:
         "’": "'",
         "–": "-",
         "—": "-",
+        "−": "-",
     }))
+    normalized = _INLINE_MATH.sub(_normalize_inline_math, normalized)
     normalized = re.sub(r"(?<=\w)-\s*\n\s*(?=\w)", "", normalized)
     normalized = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "", normalized)
     return re.sub(r"\s+", " ", normalized).strip().casefold()
@@ -55,7 +71,7 @@ def _candidate_matches_span(candidate: dict, evidence: dict) -> bool:
     compact_candidate = _compact_latin_text(candidate_text)
     return bool(
         len(compact_evidence) >= 24
-        and compact_evidence.isascii()
+        and compact_evidence.replace("±", "+/-").isascii()
         and compact_evidence in compact_candidate
     )
 
@@ -70,10 +86,20 @@ def evidence_alternatives(evidence: dict) -> list[dict]:
 
 def candidate_matches_evidence(candidate: dict, evidence: dict) -> bool:
     """Return whether a chunk supports an evidence claim at any valid span."""
-    return any(
-        _candidate_matches_span(candidate, alternative)
-        for alternative in evidence_alternatives(evidence)
-    )
+    for alternative in evidence_alternatives(evidence):
+        page = alternative.get("page")
+        page_texts = candidate.get("page_texts")
+        if page is not None and page_texts is not None:
+            if page not in page_texts:
+                continue
+            on_page = {**candidate, "page_number": page}
+            if _candidate_matches_span(on_page, alternative) and _candidate_matches_span(
+                {**on_page, "text": page_texts[page]}, alternative,
+            ):
+                return True
+        elif _candidate_matches_span(candidate, alternative):
+            return True
+    return False
 
 
 def calculate_evidence_metrics(

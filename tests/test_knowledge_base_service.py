@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from services import knowledge_base_service
+from services import pdf_review_index_service
 
 
 def make_knowledge_base(
@@ -208,6 +210,9 @@ async def test_list_knowledge_base_documents_maps_joined_documents(monkeypatch):
 @pytest.mark.asyncio
 async def test_remove_document_requires_existing_link(monkeypatch):
     monkeypatch.setattr(
+        knowledge_base_service, "detach_index_from_knowledge_base", AsyncMock(return_value=False),
+    )
+    monkeypatch.setattr(
         knowledge_base_service,
         "find_knowledge_base_by_id",
         AsyncMock(return_value=make_knowledge_base()),
@@ -229,6 +234,39 @@ async def test_remove_document_requires_existing_link(monkeypatch):
             "kb-1",
             "document-1",
         )
+
+
+@pytest.mark.asyncio
+async def test_remove_milvus_document_updates_only_owned_membership(monkeypatch):
+    collection = AsyncMock()
+    collection.update_one.return_value = SimpleNamespace(modified_count=1)
+    monkeypatch.setattr(pdf_review_index_service, "MILVUS_URI", "local.db")
+    monkeypatch.setattr(pdf_review_index_service, "reviews", lambda: collection)
+    lookup = AsyncMock(return_value=make_knowledge_base())
+    monkeypatch.setattr(knowledge_base_service, "find_knowledge_base_by_id", lookup)
+    legacy_lookup = AsyncMock()
+    monkeypatch.setattr(knowledge_base_service, "get_existing_document_for_user", legacy_lookup)
+    monkeypatch.setattr(knowledge_base_service, "touch_knowledge_base", AsyncMock())
+
+    result = await knowledge_base_service.remove_document_from_knowledge_base("user-1", "kb-1", "doc-1")
+
+    assert result == {"kb_id": "kb-1", "document_id": "doc-1", "deleted": True}
+    scope, update = collection.update_one.await_args.args
+    assert scope["_id"] == "doc-1"
+    assert scope["user_id"] == "user-1"
+    assert scope["active_review_index.kb_id"] == "kb-1"
+    assert scope["index_job.status"] == {"$nin": ["queued", "running"]}
+    assert update == {
+        "$set": {"active_review_index.kb_id": ""},
+        "$unset": {"active_review_index.fingerprint": ""},
+    }
+    legacy_lookup.assert_not_awaited()
+
+    collection.update_one.return_value = SimpleNamespace(modified_count=0)
+    collection.find_one.return_value = {"_id": "doc-1"}
+    with pytest.raises(pdf_review_index_service.IndexConflict):
+        await knowledge_base_service.remove_document_from_knowledge_base("user-1", "kb-1", "doc-1")
+    legacy_lookup.assert_not_awaited()
 
 
 @pytest.mark.asyncio

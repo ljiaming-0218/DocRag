@@ -82,6 +82,19 @@ def run_smoke(output_dir: Path):
         if path.endswith("/ask"):
             state["asks"] += 1
             return json_response(route, {"answer": "原有文档问答仍可使用。", "sources": [], "task_type": "qa"})
+        if path == "/research-tasks/history":
+            groups = {}
+            for task in reversed(list(state["tasks"].values())) if state["owner"] == "ui-user" else []:
+                session_id = task["research_session_id"]
+                group = groups.setdefault(session_id, {
+                    "research_session_id": session_id, "latest": task, "round_count": 0,
+                })
+                group["round_count"] += 1
+            return json_response(route, list(groups.values()))
+        if path.startswith("/research-tasks/history/"):
+            session_id = path.rsplit("/", 1)[-1]
+            rounds = [task for task in state["tasks"].values() if task["research_session_id"] == session_id]
+            return json_response(route, rounds if rounds else {"message": "Not found"}, 200 if rounds else 404)
         if path == "/research-tasks" and request.method == "POST":
             if state["create_error"]:
                 return json_response(route, {"message": "验收用的创建失败"}, 503)
@@ -89,8 +102,11 @@ def run_smoke(output_dir: Path):
             payload = request.post_data_json
             state["payloads"].append(payload)
             task_id = f"task-{state['creates']}"
+            parent = state["tasks"].get(payload.get("parent_task_id"))
             task = {
                 "task_id": task_id, "kb_id": payload["kb_id"], "query": payload["query"], "status": "ready",
+                "research_session_id": parent["research_session_id"] if parent else task_id,
+                "research_session_title": parent["research_session_title"] if parent else payload["query"],
                 "created_at": f"2026-10-16T02:{state['creates']:02d}:00Z", "document_ids": payload["selected_document_ids"] or list(filenames),
                 "document_filenames": filenames, "model_turns": 0, "model_actions": 0, "tool_calls": 0,
                 "events": [], "evidence": [], "report": None,
@@ -249,6 +265,7 @@ def run_smoke(output_dir: Path):
         state["create_error"] = False
 
         # An ambiguous start response is reconciled with GET, never an automatic POST retry.
+        page.locator("#newResearchButton").click()
         state["run_response_error"] = True
         page.locator('[data-kb-document-id="doc-rag"]').check()
         page.locator('[data-kb-document-id="doc-cot"]').check()
@@ -262,6 +279,7 @@ def run_smoke(output_dir: Path):
         assert state["runs"] == 3
 
         # H2 queued tasks keep polling and expose an owner-scoped cancellation.
+        page.locator("#newResearchButton").click()
         state["hold_queue"] = True
         page.locator("#answerQuery").fill("查阅所选文档的方法")
         page.locator("#answerButton").click()
@@ -303,7 +321,7 @@ def run_smoke(output_dir: Path):
         assert row2.locator(".conversation-title").inner_text() == row3.locator(".conversation-title").inner_text()
         assert row2.locator(".research-history-time").inner_text() != row3.locator(".research-history-time").inner_text()
         assert "#task-2" in row2.locator(".research-history-time").inner_text()
-        assert row2.get_attribute("title").endswith("任务 task-2")
+        assert row2.get_attribute("title") == row2.locator(".conversation-title").inner_text()
         if page.locator("#researchTimeline").get_attribute("open") is None:
             page.locator("#researchTimeline > summary").click()
         page.locator("#researchView").evaluate("element => element.scrollTop = 300")
@@ -313,16 +331,9 @@ def run_smoke(output_dir: Path):
         assert page.locator("#researchView").evaluate("element => element.scrollTop") == 0
         assert history_order() == expected_order
 
-        # An inactive task cached as running is refreshed from the server when
-        # opening research, without replacing the currently selected report.
-        page.evaluate("""() => {
-          const key = 'docrag.researchTasks.ui-user';
-          const refs = JSON.parse(localStorage.getItem(key));
-          refs.find(item => item.task_id === 'task-3').status = 'running';
-          localStorage.setItem(key, JSON.stringify(refs));
-        }""")
+        # Refreshing history uses server state without replacing the selected report.
         page.locator("#researchWorkspaceButton").click()
-        row3.locator(".research-history-status").get_by_text("报告已生成 · 待核验", exact=True).wait_for()
+        row3.locator(".research-history-status").filter(has_text="报告已生成 · 待核验").wait_for()
         assert page.locator('[data-research-task="task-2"]').get_attribute("aria-current") == "true"
         assert history_order() == expected_order
         page.locator("#researchHistoryPanel").scroll_into_view_if_needed()
@@ -368,6 +379,11 @@ def run_smoke(output_dir: Path):
         page.locator(".research-report").wait_for()
         assert state["payloads"][-1]["parent_task_id"] == "task-1"
         assert state["payloads"][-1]["selected_document_ids"] == state["tasks"]["task-1"]["document_ids"]
+        assert history_order() == ["task-5", "task-4", "task-3", "task-2"]
+        page.locator('[data-research-round="task-1"]').click()
+        page.locator('[data-research-round="task-1"][aria-current="true"]').wait_for()
+        page.locator('[data-research-round="task-5"]').click()
+        page.locator('[data-research-round="task-5"][aria-current="true"]').wait_for()
         page.screenshot(path=str(output_dir / "research-continuation.png"), full_page=False)
         # Deletion cancellation/failure preserve the record; success removes it.
         page.once("dialog", lambda dialog: dialog.dismiss())
@@ -382,8 +398,6 @@ def run_smoke(output_dir: Path):
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator('[data-delete-research="task-5"]').click()
         page.locator('[data-research-task="task-5"]').wait_for(state="detached")
-        assert page.locator(".research-welcome").is_visible()
-        page.locator('[data-research-task="task-1"]').click()
         page.locator(".research-report").wait_for()
         page.wait_for_function("document.querySelector('[data-research-task=\"task-1\"]').getAttribute('aria-current') === 'true'")
         page.locator("#newResearchButton").click()

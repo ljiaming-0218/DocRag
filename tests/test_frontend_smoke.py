@@ -50,11 +50,8 @@ def json_response(route: Route, data, status: int = 200):
     )
 
 
-def test_frontend_complete_smoke(tmp_path: Path):
+def test_frontend_complete_smoke():
     errors = []
-    index_calls = 0
-    job_polls = 0
-    index_completed = False
     document = {
         "document_id": "document-smoke",
         "filename": "smoke.pdf",
@@ -75,7 +72,6 @@ def test_frontend_complete_smoke(tmp_path: Path):
     }
 
     def handle(route: Route):
-        nonlocal index_calls, job_polls, index_completed
         request = route.request
         url = request.url
 
@@ -90,33 +86,13 @@ def test_frontend_complete_smoke(tmp_path: Path):
                 },
             })
         if "/users/user-smoke/documents" in url:
-            return json_response(route, [document] if index_completed else [])
+            return json_response(route, [document])
         if "/knowledge-bases?" in url and request.method == "GET":
             return json_response(route, [])
-        if "/pdf/index" in url:
-            index_calls += 1
-            return json_response(route, {
-                "job_id": "job-smoke" if index_calls == 1 else None,
-                "document_id": "document-smoke",
-                "status": "queued" if index_calls == 1 else "completed",
-                "stage": "queued" if index_calls == 1 else "completed",
-                "reused": index_calls > 1,
-            }, 202 if index_calls == 1 else 200)
-        if url.endswith("/ingestion-jobs/job-smoke"):
-            job_polls += 1
-            stage = "completed" if job_polls >= 2 else "embedding"
-            index_completed = stage == "completed"
-            return json_response(route, {
-                "job_id": "job-smoke",
-                "document_id": "document-smoke",
-                "status": "completed" if index_completed else "running",
-                "stage": stage,
-                "progress": 100 if index_completed else 50,
-            })
         if url.endswith("/conversations") and request.method == "POST":
             return json_response(route, conversation, 201)
         if "/conversations?" in url:
-            return json_response(route, [conversation] if index_calls else [])
+            return json_response(route, [conversation])
         if url.endswith("/messages?user_id=user-smoke"):
             return json_response(route, [])
         if url.endswith("/ask"):
@@ -147,19 +123,10 @@ def test_frontend_complete_smoke(tmp_path: Path):
         page.locator("#passwordInput").fill("password-123")
         page.locator("#authButton").click()
         page.locator("#appView:not(.hidden)").wait_for()
-        page.locator("#openUploadButton").click()
-
-        pdf_path = tmp_path / "smoke.pdf"
-        pdf_path.write_bytes(b"%PDF-1.4\n%%EOF\n")
-        page.locator("#pdfFile").set_input_files(str(pdf_path))
-        page.locator("#indexButton").click()
+        page.locator("#documentPanel summary").click()
+        page.locator("[data-document-id='document-smoke']").click()
+        page.locator("#newDocumentConversationButton").click()
         page.locator("[data-conversation-id='conversation-smoke']").wait_for()
-
-        page.locator("#indexButton").click()
-        page.wait_for_function(
-            "document.getElementById('indexButton').disabled === false"
-        )
-        page.locator("[data-conversation-id='conversation-smoke']").click()
 
         page.locator("#answerQuery").fill("它如何使用证据？")
         page.locator("#answerButton").click()
@@ -167,15 +134,13 @@ def test_frontend_complete_smoke(tmp_path: Path):
         page.locator(".sources-panel summary").click()
         page.get_by_text("RAG 通过检索外部证据辅助生成。", exact=True).wait_for()
 
-        assert index_calls == 2
         assert errors == []
         browser.close()
 
 
-def test_frontend_knowledge_base_smoke(tmp_path: Path):
+def test_frontend_knowledge_base_smoke():
     errors = []
     knowledge_base_created = False
-    document_linked = False
     conversation_created = False
     selected_scope_created = False
     knowledge_base = {
@@ -207,7 +172,6 @@ def test_frontend_knowledge_base_smoke(tmp_path: Path):
 
     def handle(route: Route):
         nonlocal knowledge_base_created
-        nonlocal document_linked
         nonlocal conversation_created
         nonlocal selected_scope_created
         request = route.request
@@ -224,7 +188,7 @@ def test_frontend_knowledge_base_smoke(tmp_path: Path):
                 },
             })
         if "/users/user-smoke/documents" in url:
-            return json_response(route, [document] if document_linked else [])
+            return json_response(route, [document])
         if url.endswith("/knowledge-bases") and request.method == "POST":
             knowledge_base_created = True
             return json_response(route, knowledge_base, 201)
@@ -234,36 +198,7 @@ def test_frontend_knowledge_base_smoke(tmp_path: Path):
                 [knowledge_base] if knowledge_base_created else [],
             )
         if "/knowledge-bases/kb-smoke/documents?" in url:
-            return json_response(route, [document] if document_linked else [])
-        if (
-            url.endswith(
-                "/knowledge-bases/kb-smoke/documents/document-smoke"
-            )
-            and request.method == "POST"
-        ):
-            document_linked = True
-            return json_response(route, {
-                "kb_id": "kb-smoke",
-                "document_id": "document-smoke",
-                "filename": "rag.pdf",
-                "linked": True,
-                "knowledge_base_name": "RAG Papers",
-            })
-        if "/pdf/index" in url:
-            return json_response(route, {
-                "job_id": "job-kb-smoke",
-                "document_id": "document-smoke",
-                "status": "queued",
-                "stage": "queued",
-            }, 202)
-        if url.endswith("/ingestion-jobs/job-kb-smoke"):
-            return json_response(route, {
-                "job_id": "job-kb-smoke",
-                "document_id": "document-smoke",
-                "status": "completed",
-                "stage": "completed",
-                "progress": 100,
-            })
+            return json_response(route, [document])
         if url.endswith("/conversations") and request.method == "POST":
             payload = request.post_data_json
             assert payload["kb_id"] == "kb-smoke"
@@ -324,13 +259,8 @@ def test_frontend_knowledge_base_smoke(tmp_path: Path):
         )
         page.locator("#createKnowledgeBaseButton").click()
         page.locator("[data-kb-id='kb-smoke']").wait_for()
-        page.locator("#openUploadButton").click()
-
-        pdf_path = tmp_path / "rag.pdf"
-        pdf_path.write_bytes(b"%PDF-1.4\n%%EOF\n")
-        page.locator("#pdfFile").set_input_files(str(pdf_path))
-        page.locator("#uploadKnowledgeBaseSelect").select_option("kb-smoke")
-        page.locator("#indexButton").click()
+        page.locator("[data-kb-id='kb-smoke']").click()
+        page.locator("#newKnowledgeBaseConversationButton").click()
         page.locator(
             "[data-conversation-id='conversation-kb-smoke']"
         ).wait_for()
@@ -358,7 +288,6 @@ def test_frontend_knowledge_base_smoke(tmp_path: Path):
         assert page.locator("#answerStatus").text_content() == ""
 
         assert knowledge_base_created is True
-        assert document_linked is True
         assert conversation_created is True
         assert selected_scope_created is True
         assert errors == []
@@ -464,23 +393,20 @@ def test_frontend_multi_pdf_upload_is_sequential(tmp_path: Path):
             )
         if "/knowledge-bases?" in url and request.method == "GET":
             return json_response(route, [])
-        if "/pdf/index" in url:
+        if url.endswith("/pdf-reviews") and request.method == "POST":
+            assert f"paper-{index_calls + 1}.pdf" in request.post_data
+            assert "name=\"direct\"" not in request.post_data
             index_calls += 1
-            return json_response(route, {
-                "job_id": f"job-{index_calls}",
-                "document_id": f"document-{index_calls}",
-                "status": "queued",
-                "stage": "queued",
-            }, 202)
-        if "/ingestion-jobs/job-" in url:
-            index = int(url.rsplit("-", 1)[-1])
-            return json_response(route, {
-                "job_id": f"job-{index}",
-                "document_id": f"document-{index}",
-                "status": "running",
-                "stage": "embedding" if index == 1 else "chunking",
-                "progress": 50 if index == 1 else 25,
-            })
+            return json_response(route, {"document_id": f"document-{index_calls}"}, 202)
+        if url.endswith("/pdf-reviews"):
+            documents = [
+                {
+                    **make_document(index),
+                    "status": "queued",
+                }
+                for index in range(1, index_calls + 1)
+            ]
+            return json_response(route, {"enabled": True, "documents": documents})
         if url.endswith("/conversations") and request.method == "POST":
             conversation_creations += 1
             return json_response(route, {}, 201)
@@ -515,13 +441,9 @@ def test_frontend_multi_pdf_upload_is_sequential(tmp_path: Path):
             [str(first_pdf), str(second_pdf)]
         )
 
-        assert page.locator(".selected-file-item").count() == 2
-        page.locator("#indexButton").click()
-        page.locator("#uploadProgressCount").get_by_text(
-            "2 / 2",
-            exact=True,
-        ).wait_for()
-        page.locator(".batch-result-item").nth(1).wait_for()
+        page.locator("#pdfReviewUpload button").click()
+        page.locator("#pdfReviewList li").nth(1).wait_for()
+        assert "2/2" in page.locator("#pdfReviewStatus").text_content()
 
         assert index_calls == 2
         assert conversation_creations == 0

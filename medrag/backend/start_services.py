@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import os
 from pathlib import Path
 import signal
 import subprocess
@@ -16,6 +17,7 @@ def serve(host="127.0.0.1", port=8000):
     backend_dir = Path(__file__).resolve().parent
     children = []
     stopping = False
+    close_milvus = None
 
     def stop(signum, frame):
         nonlocal stopping
@@ -25,13 +27,24 @@ def serve(host="127.0.0.1", port=8000):
         sig: signal.signal(sig, stop) for sig in (signal.SIGINT, signal.SIGTERM)
     }
     try:
+        child_env = os.environ.copy()
+        if os.name == "nt":
+            from config import MILVUS_TIMEOUT_SECONDS, MILVUS_URI
+
+            if MILVUS_URI.lower().endswith(".db") and "://" not in MILVUS_URI:
+                from services.milvus_runtime import close_local_servers, local_uri
+
+                close_milvus = close_local_servers
+                child_env["DOCRAG_SHARED_MILVUS_URI"] = local_uri(
+                    backend_dir / MILVUS_URI, MILVUS_TIMEOUT_SECONDS,
+                )
         commands = (
             ("api", [sys.executable, "-m", "uvicorn", "main:app",
                      "--host", host, "--port", str(port)]),
             ("research_worker", [sys.executable, "-m", "harness.research_worker"]),
         )
         for name, command in commands:
-            process = subprocess.Popen(command, cwd=backend_dir)
+            process = subprocess.Popen(command, cwd=backend_dir, env=child_env)
             children.append((name, process))
             logger.info("service_started name=%s pid=%s", name, process.pid)
         while not stopping:
@@ -52,6 +65,8 @@ def serve(host="127.0.0.1", port=8000):
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+        if close_milvus is not None:
+            close_milvus()
         for sig, handler in previous_handlers.items():
             signal.signal(sig, handler)
 

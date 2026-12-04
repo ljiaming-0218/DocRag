@@ -280,6 +280,23 @@ def test_evidence_group_matches_any_alternative_without_growing_denominator():
     assert metrics["matched_evidence_ids"] == ["LORA-01-G1"]
 
 
+def test_evidence_metrics_match_mineru_inline_math_without_ignoring_page():
+    evidence = [{
+        "evidence_id": "E1",
+        "document_key": "trial",
+        "page": 1,
+        "text": "was 66.3% ± 14.9% with closed-loop therapy",
+    }]
+    chunk = {
+        "document_key": "trial",
+        "page_number": 1,
+        "text": r"was $6 6 . 3 \% \pm 1 4 . 9 \%$ with closed-loop therapy",
+    }
+    assert calculate_evidence_metrics(evidence, [chunk], 1)["matched_evidence_ids"] == ["E1"]
+    wrong_page = {**chunk, "page_number": 2}
+    assert calculate_evidence_metrics(evidence, [wrong_page], 1)["matched_evidence_ids"] == []
+
+
 def test_evidence_metrics_require_matching_document_for_multi_document_case():
     evidence = [{
         "evidence_id": "MULTI-E1",

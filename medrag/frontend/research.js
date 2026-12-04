@@ -1,6 +1,5 @@
 /* Research tasks share authentication and document scope with the existing workspace. */
 const ResearchUI = (() => {
-  const STORAGE_PREFIX = "docrag.researchTasks.";
   const POLL_MS = 2000;
   const labels = {
     ready: "待启动", queued: "排队中", cancelled: "已取消", running: "调查中", completed: "报告已生成 · 待核验",
@@ -25,6 +24,9 @@ const ResearchUI = (() => {
   let active = false;
   let task = null;
   let refs = [];
+  let rounds = [];
+  let roundsSession = null;
+  let historyVersion = 0;
   let busy = false;
   let timer = null;
   let controller = null;
@@ -61,51 +63,84 @@ const ResearchUI = (() => {
     updateComposerAvailability();
   }
 
-  function loadRefs() {
-    try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_PREFIX + currentUser.user_id) || "[]");
-      refs = Array.isArray(value) ? value.filter((item) => item && typeof item.task_id === "string").slice(0, 20) : [];
-      sortRefs();
-    } catch {
-      refs = [];
-    }
+  function sessionId(data) {
+    return data?.research_session_id || data?.task_id;
   }
 
-  function sortRefs() {
-    const seen = new Set();
-    refs = refs.filter((ref) => {
-      if (seen.has(ref.task_id)) return false;
-      seen.add(ref.task_id);
-      return true;
-    })
-      .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
-        || b.task_id.localeCompare(a.task_id)).slice(0, 20);
+  function newestFirst(a, b) {
+    return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
+      || b.task_id.localeCompare(a.task_id);
   }
 
-  function remember(data) {
+  function remember(data, added = false) {
+    if (added) historyVersion += 1;
+    const id = sessionId(data);
     const ref = {
       task_id: data.task_id, kb_id: data.kb_id, query: data.query,
-      status: data.status, created_at: data.created_at, stop_reason: data.stop_reason,
+      status: data.status, created_at: data.created_at, parent_task_id: data.parent_task_id,
+      research_session_id: id, research_session_title: data.research_session_title || data.query,
     };
-    refs = [ref, ...refs.filter((item) => item.task_id !== ref.task_id)];
-    sortRefs();
-    try {
-      localStorage.setItem(STORAGE_PREFIX + currentUser.user_id, JSON.stringify(refs));
-    } catch {
-      // Task execution can continue if this browser disallows local storage writes.
+    const summary = refs.find((item) => item.research_session_id === id);
+    if (summary) {
+      if (added) summary.round_count += 1;
+      if (summary.latest.task_id === ref.task_id || newestFirst(ref, summary.latest) < 0) summary.latest = ref;
+    } else {
+      refs.push({research_session_id: id, latest: ref, round_count: 1});
     }
+    refs.sort((a, b) => newestFirst(a.latest, b.latest));
+    const changedSession = roundsSession !== id;
+    if (changedSession) {
+      roundsSession = id;
+      rounds = [];
+    }
+    rounds = [...rounds.filter((item) => item.task_id !== ref.task_id), ref].sort((a, b) => newestFirst(b, a));
+    if (changedSession || added) void loadRounds(id);
     renderHistory();
+    renderRounds();
+  }
+
+  async function loadRounds(id) {
+    const session = sessionVersion;
+    const version = historyVersion;
+    try {
+      const response = await authorizedFetch(`${getApiBase()}/research-tasks/history/${encodeURIComponent(id)}`);
+      const data = await parseResponse(response);
+      if (session !== sessionVersion || version !== historyVersion || roundsSession !== id) return;
+      rounds = data.map((row) => row.task_id === task?.task_id
+        ? rounds.find((item) => item.task_id === row.task_id) || row : row);
+      renderRounds();
+    } catch (error) {
+      if (session === sessionVersion && version === historyVersion && roundsSession === id) {
+        setStatus("researchStatus", `无法加载研究轮次：${error.message}`, "error");
+      }
+    }
   }
 
   function loadHistory() {
-    if (!currentUser) return;
-    loadRefs();
-    renderHistory();
-    $("researchHistoryPanel").open = refs.length > 0;
-    syncPendingHistory();
+    if (!currentUser) return Promise.resolve();
+    if (historySync) return historySync;
+    const session = sessionVersion;
+    const version = historyVersion;
+    historySync = (async () => {
+      try {
+        const response = await authorizedFetch(`${getApiBase()}/research-tasks/history`);
+        const data = await parseResponse(response);
+        if (session !== sessionVersion || version !== historyVersion) return;
+        refs = data;
+        renderHistory();
+        if (refs.length) $("researchHistoryPanel").open = true;
+      } catch (error) {
+        if (session === sessionVersion && version === historyVersion && !refs.length) {
+          $("researchHistory").textContent = `无法加载研究记录：${error.message}`;
+        }
+      }
+    })().finally(() => {
+      if (session === sessionVersion) historySync = null;
+    });
+    return historySync;
   }
 
-  function open(requestedId = null) {
+  async function open(requestedId = null) {
     if (!currentUser) return;
     active = true;
     $("researchView").classList.remove("hidden");
@@ -119,38 +154,17 @@ const ResearchUI = (() => {
     $("researchWorkspaceButton").setAttribute("aria-pressed", "true");
     $("chatWorkspaceButton").classList.remove("active");
     $("chatWorkspaceButton").setAttribute("aria-pressed", "false");
-    loadRefs();
     syncContext();
     renderHistory();
-    const latest = typeof requestedId === "string" ? requestedId
-      : task?.task_id || refs.find((item) => !currentKnowledgeBaseId || item.kb_id === currentKnowledgeBaseId)?.task_id;
-    const loading = latest && !busy ? fetchTask(latest) : Promise.resolve();
-    syncPendingHistory(latest);
-    return loading;
-  }
-
-  function syncPendingHistory(excludeId = task?.task_id) {
-    if (!currentUser || historySync) return;
-    const session = sessionVersion;
-    const owner = currentUser.user_id;
-    const pending = refs.filter((ref) => ref.task_id !== excludeId && ["ready", "queued", "running"].includes(ref.status));
-    async function update() {
-      while (pending.length && session === sessionVersion && currentUser?.user_id === owner) {
-        const ref = pending.shift();
-        try {
-          const response = await authorizedFetch(`${getApiBase()}/research-tasks/${encodeURIComponent(ref.task_id)}`);
-          const data = await parseResponse(response);
-          if (session !== sessionVersion || currentUser?.user_id !== owner) return;
-          const cached = refs.find((item) => item.task_id === ref.task_id);
-          if (cached?.status === ref.status && task?.task_id !== ref.task_id) remember(data);
-        } catch {
-          // A failed refresh preserves the last known status and the saved entry.
-        }
-      }
+    if (typeof requestedId === "string" && !busy) {
+      void loadHistory();
+      return fetchTask(requestedId);
     }
-    historySync = Promise.all([update(), update()]).finally(() => {
-      if (session === sessionVersion) historySync = null;
-    });
+    const version = readVersion;
+    await loadHistory();
+    if (!active || busy || version !== readVersion) return;
+    const latest = task?.task_id || refs.find(({latest}) => !currentKnowledgeBaseId || latest.kb_id === currentKnowledgeBaseId)?.latest.task_id;
+    if (latest) return fetchTask(latest);
   }
 
   function canFollowup() {
@@ -162,6 +176,9 @@ const ResearchUI = (() => {
     stopPolling();
     closeSource();
     task = null;
+    rounds = [];
+    roundsSession = null;
+    renderRounds();
     lastRender = "";
     $("researchTask").innerHTML = '<div class="research-welcome"><h1>开始新的研究</h1><p>沿用左侧知识库和文档选择，在下方输入新的研究问题。</p></div>';
     clearStatus("researchStatus");
@@ -192,21 +209,34 @@ const ResearchUI = (() => {
   }
 
   function renderHistory() {
-    $("researchHistory").innerHTML = refs.length ? refs.map((ref) => `
-      <div class="history-row"><button type="button" class="conversation-item research-history-item${ref.task_id === task?.task_id ? " active" : ""}"
-        data-research-task="${escapeHtml(ref.task_id)}" ${ref.task_id === task?.task_id ? 'aria-current="true"' : ""}
-        title="${escapeHtml(ref.query || "研究任务")}&#10;${escapeHtml(formatHistoryDate(ref.created_at))}&#10;任务 ${escapeHtml(ref.task_id)}">
-        <span class="conversation-title">${escapeHtml(ref.query || "研究任务")}</span>
-        <span class="conversation-meta research-history-status">${escapeHtml(labels[ref.status] || "待查询")}</span>
-        <span class="conversation-meta research-history-time">${escapeHtml(formatHistoryDate(ref.created_at))} · #${escapeHtml(ref.task_id.slice(0, 6))}</span>
-      </button><button type="button" class="history-delete" data-delete-research="${escapeHtml(ref.task_id)}" aria-label="删除研究：${escapeHtml(ref.query || "研究任务")}" title="删除研究记录">×</button></div>`).join("") : '<p class="empty-list">暂无研究记录。</p>';
+    $("researchHistory").innerHTML = refs.length ? refs.map(({research_session_id: id, latest, round_count: count}) => {
+      const selected = id === sessionId(task);
+      const title = latest.research_session_title || latest.query || "研究会话";
+      return `<div class="history-row"><button type="button" class="conversation-item research-history-item${selected ? " active" : ""}"
+        data-research-task="${escapeHtml(latest.task_id)}" ${selected ? 'aria-current="true"' : ""} title="${escapeHtml(title)}">
+        <span class="conversation-title">${escapeHtml(title)}</span>
+        <span class="conversation-meta research-history-status">${escapeHtml(labels[latest.status] || latest.status)} · ${count} 轮</span>
+        <span class="conversation-meta research-history-time">${escapeHtml(formatHistoryDate(latest.created_at))} · #${escapeHtml(id.slice(0, 6))}</span>
+      </button></div>`;
+    }).join("") : '<p class="empty-list">暂无研究记录。</p>';
+  }
+
+  function renderRounds() {
+    const panel = $("researchRounds");
+    panel.hidden = !task || !rounds.length;
+    panel.innerHTML = panel.hidden ? "" : `<ol>${rounds.map((round, index) => {
+      const selected = round.task_id === task.task_id;
+      const parentIndex = rounds.findIndex((item) => item.task_id === round.parent_task_id);
+      const from = parentIndex >= 0 && parentIndex !== index - 1 ? ` · 接续第 ${parentIndex + 1} 轮` : "";
+      return `<li><button type="button" class="research-text-button" data-research-round="${escapeHtml(round.task_id)}"
+        ${selected ? 'aria-current="true"' : ""}>${index + 1}. ${escapeHtml(round.query)}
+        <small>${escapeHtml(labels[round.status] || round.status)}${from}</small></button></li>`;
+    }).join("")}</ol>`;
   }
 
   async function deleteResearch(id) {
     if (busy) return;
-    const ref = refs.find((item) => item.task_id === id);
-    if (["queued", "running"].includes(ref?.status)) {
-      await open(id);
+    if (["queued", "running"].includes(task?.status)) {
       setStatus("researchStatus", "请先取消任务，再删除研究记录。", "error");
       return;
     }
@@ -219,11 +249,19 @@ const ResearchUI = (() => {
       const response = await authorizedFetch(`${getApiBase()}/research-tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (response.status !== 404) await parseResponse(response);
       if (session !== sessionVersion) return;
-      refs = refs.filter((item) => item.task_id !== id);
-      localStorage.setItem(STORAGE_PREFIX + currentUser.user_id, JSON.stringify(refs));
+      historyVersion += 1;
+      const deletedSession = sessionId(task);
+      const remaining = rounds.filter((item) => item.task_id !== id);
+      refs = refs.filter((item) => item.research_session_id !== deletedSession);
       busy = false;
-      if (task?.task_id === id) newResearch();
-      renderHistory();
+      newResearch();
+      const version = readVersion;
+      if (historySync) await historySync;
+      if (session !== sessionVersion) return;
+      await loadHistory();
+      if (session !== sessionVersion || version !== readVersion || !active) return;
+      const next = refs.find((item) => item.research_session_id === deletedSession)?.latest || remaining.at(-1);
+      if (next) await fetchTask(next.task_id);
     } catch (error) {
       if (session === sessionVersion) setStatus("researchStatus", `删除失败：${error.message}`, "error");
     } finally {
@@ -316,6 +354,7 @@ const ResearchUI = (() => {
       </details>
       <div class="research-footer"><span>${escapeHtml(formatDate(task.created_at))} · ${task.parent_task_id ? "继续研究" : "独立研究"}</span>
         <button type="button" class="research-text-button" data-research-refresh>刷新状态</button>
+        <button type="button" class="research-text-button" data-delete-research="${escapeHtml(task.task_id)}">删除本轮</button>
         ${["queued", "running"].includes(task.status) ? '<button type="button" class="research-text-button" data-research-cancel>取消任务</button>' : ""}
         ${task.status === "ready" ? '<button type="button" class="research-text-button" data-research-run>启动此任务</button>' : ""}</div>
       </article>`;
@@ -362,6 +401,7 @@ const ResearchUI = (() => {
         $("researchTask").innerHTML = `<div class="research-welcome"><h1>任务暂不可用</h1>
           <p class="research-hint">未将查询失败视为任务完成。可点击近期任务重新查询。</p></div>`;
       }
+      renderRounds();
       renderHistory();
       updateCreateButton();
     }
@@ -440,7 +480,7 @@ const ResearchUI = (() => {
       closeSource();
       task = data;
       lastRender = "";
-      remember(data);
+      remember(data, true);
       renderTask();
       if (active && $("answerQuery").value.trim() === query) $("answerQuery").value = "";
       $("researchHistoryPanel").open = true;
@@ -462,12 +502,15 @@ const ResearchUI = (() => {
     showChat();
     task = null;
     refs = [];
+    rounds = [];
+    roundsSession = null;
     busy = false;
     lastRender = "";
     closeSource();
     $("researchTask").innerHTML = '<div class="research-welcome"><h1>让文档回答更深入的问题</h1><p>选好左侧知识库，在下方提出问题。系统会分步检索，补查缺失证据，再整理回答。</p><button type="button" class="research-suggestion" data-research-suggestion="比较所选文档各自解决的问题、方法与局限。">比较论文的方法与局限 <span aria-hidden="true">↗</span></button><button type="button" class="research-suggestion" data-research-suggestion="归纳所选文档的共同结论，指出证据不足的地方。">归纳共识与证据缺口 <span aria-hidden="true">↗</span></button></div>';
     clearStatus("researchStatus");
     renderHistory();
+    renderRounds();
   }
 
   function closeSource() {
@@ -493,7 +536,7 @@ const ResearchUI = (() => {
 
   function init() {
     $("researchHistoryPanel").addEventListener("toggle", () => {
-      if ($("researchHistoryPanel").open) syncPendingHistory();
+      if ($("researchHistoryPanel").open) void loadHistory();
     });
     $("newResearchButton").addEventListener("click", newResearch);
     $("chatWorkspaceButton").addEventListener("click", showChat);
@@ -510,13 +553,21 @@ const ResearchUI = (() => {
       }
     });
     $("researchHistory").addEventListener("click", (event) => {
-      const remove = event.target.closest("[data-delete-research]");
-      if (remove) { deleteResearch(remove.dataset.deleteResearch); return; }
       const button = event.target.closest("[data-research-task]");
       if (button && !busy) open(button.dataset.researchTask);
     });
+    $("researchRounds").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-research-round]");
+      if (button && !busy && button.dataset.researchRound !== task?.task_id) fetchTask(button.dataset.researchRound);
+    });
     $("researchTask").addEventListener("click", (event) => {
-      if (event.target.closest("[data-research-refresh]") && task && !busy) fetchTask(task.task_id);
+      const remove = event.target.closest("[data-delete-research]");
+      if (remove) { void deleteResearch(remove.dataset.deleteResearch); return; }
+      if (event.target.closest("[data-research-refresh]") && task && !busy) {
+        void loadRounds(sessionId(task));
+        void loadHistory();
+        fetchTask(task.task_id);
+      }
       if (event.target.closest("[data-research-run]")) runReadyTask();
       if (event.target.closest("[data-research-cancel]")) cancelTask();
       const parent = event.target.closest("[data-research-parent]");

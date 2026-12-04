@@ -2,6 +2,8 @@ import logging
 import re
 from time import perf_counter
 
+from pymongo.errors import PyMongoError
+
 from config import (
     RETRIEVAL_MODE,
     SUMMARY_CONTEXT_K,
@@ -9,10 +11,14 @@ from config import (
     SUMMARY_SUBQUERY_KEEP_K,
     SUMMARY_SUBQUERY_RETRIEVE_K,
 )
+from services.comparison_query_service import MAX_PLANNED_DOCUMENTS, plan_comparison_queries
 from services.embedding_service import get_embedding
 from services.evidence_filter_service import filter_relevant_evidence
 from services.rerank_service import rerank_chunks
 from services.retrieval_fusion_service import reciprocal_rank_fusion
+from services.review_retrieval_service import (
+    ROUTE_LIMIT, active_reviews, expand_review_parents, overview_candidates, review_child_rankings,
+)
 from services.sparse_retrieval_service import retrieve_sparse_candidates
 from services.summary_query_service import build_summary_subqueries
 from services.vector_store_service import (
@@ -23,14 +29,14 @@ from services.vector_store_service import (
 
 
 logger = logging.getLogger(__name__)
-SUPPORTED_RETRIEVAL_MODES = {"dense", "hybrid"}
+SUPPORTED_RETRIEVAL_MODES = {"dense", "hybrid", "three_way", "milvus"}
 
 
 def resolve_retrieval_mode() -> str:
     retrieval_mode = RETRIEVAL_MODE.strip().lower()
     if retrieval_mode not in SUPPORTED_RETRIEVAL_MODES:
         raise ValueError(
-            "RETRIEVAL_MODE must be one of: dense, hybrid"
+            "RETRIEVAL_MODE must be one of: dense, hybrid, three_way, milvus"
         )
     return retrieval_mode
 
@@ -221,6 +227,11 @@ def retrieve_candidate_chunks(
         raise ValueError("candidate_k 必须大于 0")
 
     retrieval_mode = resolve_retrieval_mode()
+    if retrieval_mode in {"three_way", "milvus"}:
+        return retrieve_review_hybrid_candidates(
+            user_id, [document_id], query, candidate_k, {document_id: index_generation_id},
+            include_legacy=retrieval_mode == "three_way",
+        )
     dense_arguments = [user_id, document_id, query, candidate_k]
     if index_generation_id:
         dense_arguments.append(index_generation_id)
@@ -237,6 +248,69 @@ def retrieve_candidate_chunks(
     if index_generation_id:
         fusion_arguments.append({document_id: index_generation_id})
     return fuse_dense_and_sparse_candidates(*fusion_arguments)
+
+
+def retrieve_review_hybrid_candidates(user_id, document_ids, query, candidate_k, index_generations, *, include_legacy):
+    """Fuse dense and BM25 hits before expanding review children to their parents."""
+    reviews = []
+    try:
+        reviews = active_reviews(user_id, document_ids)
+    except Exception as error:
+        logger.warning("review_index_lookup_failed error_type=%s", type(error).__name__)
+    reviewed_ids = {review["_id"] for review in reviews}
+    reviews = [
+        review for review in reviews
+        if not (expected := (index_generations or {}).get(review["_id"]))
+        or review["active_review_index"]["generation_id"] == expected
+    ]
+    if not include_legacy and not reviews:
+        raise RuntimeError("所选文档的 Milvus 索引暂不可用")
+    legacy = [doc_id for doc_id in document_ids if doc_id not in reviewed_ids] if include_legacy else []
+    legacy_generations = {doc_id: (index_generations or {}).get(doc_id) for doc_id in legacy}
+    vector = None
+    rankings = {}
+    if legacy or reviews:
+        try:
+            vector = get_embedding(query)
+        except Exception as error:
+            logger.warning("review_hybrid_embedding_failed error_type=%s", type(error).__name__)
+
+    if legacy:
+        if vector is not None:
+            try:
+                rankings["dense"] = format_dense_candidates(query_chunks_by_documents(
+                    user_id, legacy, vector, ROUTE_LIMIT, legacy_generations,
+                ))
+            except Exception as error:
+                logger.warning("review_hybrid_legacy_dense_failed error_type=%s", type(error).__name__)
+        try:
+            rankings["sparse"] = [
+                row for row in retrieve_sparse_candidates(user_id, legacy, query, ROUTE_LIMIT, legacy_generations)
+                if is_useful_chunk(row.get("文本块", ""))
+            ]
+        except Exception as error:
+            logger.warning("review_hybrid_legacy_sparse_failed error_type=%s", type(error).__name__)
+    if reviews:
+        try:
+            cleaned = review_child_rankings(user_id, reviews, query, vector)
+        except Exception as error:
+            logger.warning("review_hybrid_milvus_failed error_type=%s", type(error).__name__)
+        else:
+            for route, cleaned_rows in cleaned.items():
+                legacy_rows = rankings.get(route, [])
+                rankings[route] = reciprocal_rank_fusion(
+                    {"legacy": legacy_rows, "cleaned": cleaned_rows}, limit=ROUTE_LIMIT,
+                ) if legacy_rows and cleaned_rows else legacy_rows or cleaned_rows
+    if not rankings:
+        raise RuntimeError("文档检索暂不可用，请检查向量库与检索日志")
+    total_hits = sum(map(len, rankings.values()))
+    if not total_hits:
+        return []
+    fused = reciprocal_rank_fusion(rankings, limit=total_hits)
+    candidates = expand_review_parents(user_id, reviews, fused)[:candidate_k]
+    for candidate in candidates:
+        candidate["retrieval_routes"] = candidate["retrieval_sources"]
+    return candidates
 
 
 def search_relevant_chunks(
@@ -339,6 +413,11 @@ def retrieve_candidate_chunks_for_documents(
         raise ValueError("candidate_k must be greater than 0")
 
     retrieval_mode = resolve_retrieval_mode()
+    if retrieval_mode in {"three_way", "milvus"}:
+        return retrieve_review_hybrid_candidates(
+            user_id, document_ids, query, candidate_k, index_generations,
+            include_legacy=retrieval_mode == "three_way",
+        )
     dense_started_at = perf_counter()
     query_arguments = [
         user_id,
@@ -448,6 +527,7 @@ def search_comparison_chunks_for_documents(
     context_k: int = 12,
     index_generations: dict[str, str | None] | None = None,
     original_query: str | None = None,
+    document_filenames: dict[str, str] | None = None,
 ) -> dict:
     """Retrieve comparison evidence without allowing one document to dominate."""
     if not document_ids:
@@ -467,8 +547,29 @@ def search_comparison_chunks_for_documents(
         query,
         original_query,
     )
+    targeted_queries = {}
+    if document_filenames and 2 <= len(document_ids) <= MAX_PLANNED_DOCUMENTS:
+        try:
+            openings = {
+                row["元数据"]["document_id"]: row["文本块"][:1200]
+                for row in overview_candidates(user_id, document_ids, index_generations)
+            }
+        except PyMongoError as error:
+            logger.warning("comparison_openings_unavailable error_type=%s", type(error).__name__)
+            openings = {}
+        targeted_queries = plan_comparison_queries(original_query or query, [
+            {"document_id": document_id, "filename": document_filenames.get(document_id, ""),
+             "opening": openings.get(document_id, "")}
+            for document_id in document_ids
+        ])
     ranked_by_document = {}
+    trace = {}
     for document_id in document_ids:
+        targeted = targeted_queries.get(document_id)
+        document_queries = (
+            _normalize_retrieval_queries([targeted, query]) if targeted else comparison_queries
+        )
+        rerank_query = targeted or query
         generation_id = (
             index_generations.get(document_id)
             if index_generations
@@ -483,29 +584,52 @@ def search_comparison_chunks_for_documents(
                     per_document_candidate_k,
                     generation_id,
                 )
-                for index, retrieval_query in enumerate(comparison_queries)
+                for index, retrieval_query in enumerate(document_queries)
             },
-            limit=per_document_candidate_k * len(comparison_queries),
+            limit=per_document_candidate_k * len(document_queries),
         )
+        trace[document_id] = {
+            "queries": document_queries,
+            "rerank_query": rerank_query,
+            "candidates": [comparison_chunk_trace(candidate) for candidate in candidates],
+            "reranked": [],
+            "selected_chunk_ids": [],
+        }
         if not candidates:
             continue
 
         ranked = rerank_chunks(
-            query,
+            rerank_query,
             candidates,
-            min(per_document_keep, len(candidates)),
+            len(candidates),
         )
-        ranked = filter_relevant_evidence(ranked)
-        if ranked:
-            ranked_by_document[document_id] = ranked
+        trace[document_id]["reranked"] = [comparison_chunk_trace(candidate) for candidate in ranked]
+        kept = filter_relevant_evidence(ranked[:per_document_keep])
+        if kept:
+            ranked_by_document[document_id] = kept
 
+    sources = select_document_balanced_chunks(ranked_by_document, document_ids, context_k)
+    for source in sources:
+        document_id = source.get("元数据", {}).get("document_id")
+        if document_id in trace:
+            trace[document_id]["selected_chunk_ids"].append(source.get("chunk_id"))
     return {
-        "sources": select_document_balanced_chunks(
-            ranked_by_document,
-            document_ids,
-            context_k,
-        ),
-        "retrieval_queries": comparison_queries,
+        "sources": sources,
+        "retrieval_queries": _normalize_retrieval_queries([
+            item for entry in trace.values() for item in entry["queries"]
+        ]),
+        "comparison_trace": trace,
+    }
+
+
+def comparison_chunk_trace(candidate: dict) -> dict:
+    metadata = candidate.get("元数据", {})
+    return {
+        "chunk_id": candidate.get("chunk_id"),
+        "page_number": metadata.get("page_number"),
+        "page_end": metadata.get("page_end"),
+        "rrf_score": candidate.get("rrf_score"),
+        "rerank_score": candidate.get("rerank_score"),
     }
 
 
@@ -806,11 +930,17 @@ def search_knowledge_base_overview_chunks(
     index_generations: dict[str, str | None] | None = None,
 ) -> dict:
     """Select opening or abstract chunks from every active document."""
-    chunks = get_chunks_by_documents(
-        user_id,
-        document_ids,
-        index_generations,
-    )
+    chunks = []
+    mode = resolve_retrieval_mode()
+    if mode in {"three_way", "milvus"}:
+        try:
+            chunks.extend(overview_candidates(user_id, document_ids))
+        except Exception as error:
+            logger.warning("review_overview_failed error_type=%s", type(error).__name__)
+    reviewed = {chunk["元数据"]["document_id"] for chunk in chunks}
+    legacy = [doc_id for doc_id in document_ids if doc_id not in reviewed]
+    if legacy and mode != "milvus":
+        chunks.extend(get_chunks_by_documents(user_id, legacy, index_generations))
     if not chunks:
         return {
             "sources": [],

@@ -89,63 +89,6 @@
             </details>
           </section>
 
-          <details id="uploadPanel" class="side-panel expandable-panel">
-            <summary>上传与索引</summary>
-            <div class="side-body">
-
-            <label for="pdfFile">选择 PDF 文件</label>
-            <label class="upload-picker" for="pdfFile">
-              <input
-                id="pdfFile"
-                type="file"
-                accept="application/pdf,.pdf"
-                multiple
-              />
-              <span class="upload-picker-icon">PDF</span>
-              <span class="upload-picker-copy">
-                <strong>选择或拖入多个 PDF</strong>
-                <small>文件将按顺序索引，单个失败不会中断其他文件</small>
-              </span>
-            </label>
-            <div id="selectedFileList" class="selected-file-list">
-              <span class="empty-list">尚未选择文件</span>
-            </div>
-
-            <label for="uploadKnowledgeBaseSelect">加入知识库（可选）</label>
-            <select id="uploadKnowledgeBaseSelect">
-              <option value="">仅保存为个人文档</option>
-            </select>
-
-            <details class="upload-advanced">
-              <summary>索引高级设置</summary>
-              <p>一般无需调整，系统会使用默认切片参数。</p>
-              <div class="row">
-                <div>
-                  <label for="chunkSize">文本块长度</label>
-                  <input id="chunkSize" type="number" value="500" min="1" />
-                </div>
-                <div>
-                  <label for="chunkOverlap">相邻文本块重叠长度</label>
-                  <input id="chunkOverlap" type="number" value="50" min="0" />
-                </div>
-              </div>
-            </details>
-
-            <button id="indexButton" class="primary-button" type="button">建立 PDF 索引</button>
-            <div id="uploadProgress" class="upload-progress hidden" aria-live="polite">
-              <div class="upload-progress-header">
-                <span id="uploadProgressText">准备上传</span>
-                <strong id="uploadProgressCount">0 / 0</strong>
-              </div>
-              <div class="upload-progress-track">
-                <span id="uploadProgressBar"></span>
-              </div>
-            </div>
-            <div id="indexStatus" class="status"></div>
-            <div id="indexResult" class="result"></div>
-            </div>
-          </details>
-
           <details id="knowledgeBaseDocumentsPanel" class="side-panel expandable-panel">
             <summary>当前知识库文档</summary>
             <div class="side-body">
@@ -166,6 +109,7 @@
             <summary>文档库</summary>
             <div class="side-body">
             <div id="documentList" class="document-list"></div>
+            <button id="openPdfReviews" class="ghost-button" type="button">PDF 清洗</button>
             <button
               id="newDocumentConversationButton"
               class="ghost-button hidden"
@@ -232,6 +176,7 @@
         </header>
 
         <section id="researchView" class="chat research-view hidden" aria-label="深入研究结果">
+          <nav id="researchRounds" class="research-rounds" aria-label="研究轮次" hidden></nav>
           <div id="researchTask" class="research-task">
             <div class="research-welcome">
               <h1>让文档回答更深入的问题</h1>
@@ -279,7 +224,7 @@
               <button id="newResearchButton" class="research-text-button hidden" type="button">新研究</button>
             </div>
             <input id="answerConversationId" type="hidden" />
-            <input id="answerTopK" type="hidden" value="3" />
+            <input id="answerTopK" type="hidden" value="5" />
             <input id="answerUserType" type="hidden" value="general" />
 
             <div class="input-shell">
@@ -303,7 +248,82 @@
       <div id="researchSourceContent"></div>
     </aside>
 
+    <dialog id="pdfReviewDialog" class="pdf-review-dialog" aria-labelledby="pdfReviewTitle">
+      <header class="pdf-review-toolbar">
+        <h2 id="pdfReviewTitle">PDF 清洗</h2>
+        <form method="dialog"><button type="submit">关闭</button></form>
+      </header>
+      <form id="pdfReviewUpload" class="pdf-review-toolbar">
+        <input id="pdfFile" name="file" type="file" accept=".pdf,application/pdf" aria-label="选择一份或多份 PDF" multiple required>
+        <button type="submit">上传并解析</button>
+      </form>
+      <p id="pdfReviewStatus" role="status"></p>
+      <p id="pdfReviewQueueSummary" class="panel-hint" hidden></p>
+      <ul id="pdfReviewUploadErrors" class="pdf-review-list" hidden></ul>
+      <p id="pdfReviewCleaningSummary" class="panel-hint" hidden></p>
+      <ul id="pdfReviewList" class="pdf-review-list"></ul>
+      <section id="pdfReviewWorkspace" hidden>
+        <div class="pdf-review-toolbar">
+          <button id="pdfReviewBack" type="button">返回列表</button>
+          <strong id="pdfReviewFilename"></strong>
+          <button id="pdfReviewSave" type="button">保存草稿</button>
+          <label id="pdfReviewConfirmationLabel"><input id="pdfReviewConfirmed" type="checkbox"> 已对照原文完成人工二次核查</label>
+          <button id="pdfReviewPublish" type="button" disabled>发布清洗版本</button>
+          <button id="pdfReviewReopen" type="button" hidden>创建新草稿</button>
+        </div>
+        <div id="pdfReviewIndexPanel" class="pdf-review-toolbar" hidden>
+          <label>索引范围 <select id="pdfReviewIndexKb"></select></label>
+          <label>切分策略
+            <select id="pdfReviewChunkStrategy" aria-describedby="pdfReviewChunkHint">
+              <option value="standard">标准切分（推荐）</option>
+              <option value="semantic">语义增强切分</option>
+            </select>
+          </label>
+          <small id="pdfReviewChunkHint" class="panel-hint">语义增强会额外计算文本相似度，建立索引更慢。</small>
+          <button id="pdfReviewIndexButton" type="button">建立 Milvus 索引</button>
+          <button id="pdfReviewAsk" type="button" hidden>开始问答</button>
+          <span id="pdfReviewIndexStatus" role="status"></span>
+        </div>
+        <div class="pdf-review-columns">
+          <section aria-label="原文预览">
+            <label>原文位置 <select id="pdfReviewAnchors"></select></label>
+            <div class="pdf-review-page-scroll" tabindex="0" aria-label="滚动查看原文">
+              <div class="pdf-review-page">
+                <img id="pdfReviewImage" alt="PDF 原页">
+                <span id="pdfReviewHighlight" hidden></span>
+              </div>
+            </div>
+          </section>
+          <section aria-label="清洗内容块">
+            <label>内容块 <select id="pdfReviewBlocks"></select></label>
+            <div class="pdf-review-toolbar">
+              <button id="pdfReviewUp" type="button">上移</button>
+              <button id="pdfReviewDown" type="button">下移</button>
+              <button id="pdfReviewMerge" type="button">与下一块合并</button>
+            </div>
+            <div class="pdf-review-toolbar">
+              <label>类型 <select id="pdfReviewType">
+                <option value="heading">标题</option><option value="paragraph">正文</option>
+                <option value="table">表格</option><option value="figure">图片与图注</option>
+                <option value="formula">公式</option><option value="other">其他</option>
+              </select></label>
+              <label id="pdfReviewLevelLabel">标题层级
+                <input id="pdfReviewLevel" type="number" min="1" max="6" value="1">
+              </label>
+              <label><input id="pdfReviewExcluded" type="checkbox"> 排除此块</label>
+            </div>
+            <p id="pdfReviewFlags"></p>
+            <label>正文 <textarea id="pdfReviewText" rows="10"></textarea></label>
+            <div id="pdfReviewTablePanel" hidden>
+              <label>表格 HTML <textarea id="pdfReviewTable" rows="6"></textarea></label>
+              <div id="pdfReviewTablePreview" class="pdf-review-table"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </dialog>
     <script src="research.js"></script>
     <script src="app.js"></script>
+    <script src="pdf-review.js"></script>
   </body>
 </html>

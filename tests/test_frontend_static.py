@@ -4,16 +4,18 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 APP_JS = ROOT_DIR / "medrag" / "frontend" / "app.js"
 INDEX_HTML = ROOT_DIR / "medrag" / "frontend" / "index.html"
+PDF_REVIEW_JS = ROOT_DIR / "medrag" / "frontend" / "pdf-review.js"
 STYLES_CSS = ROOT_DIR / "medrag" / "frontend" / "styles.css"
 
 
-def test_async_upload_uses_job_status_contract():
-    source = APP_JS.read_text(encoding="utf-8")
+def test_async_upload_uses_pdf_review_job_status_contract():
+    source = PDF_REVIEW_JS.read_text(encoding="utf-8")
 
-    assert "async function pollUploadJob" in source
-    assert "async function retryUploadJob" in source
-    assert 'INGESTION_POLL_INTERVAL_MS = 2000' in source
-    assert 'data.job_id' in source
+    assert "/pdf-reviews" in source
+    assert "item.index_job" in source
+    assert "setTimeout(refreshList, 2000)" in source
+    assert 'body.append("file", file)' in source
+    assert 'body.append("direct"' not in source
 
 
 def test_knowledge_base_controls_are_present():
@@ -23,7 +25,6 @@ def test_knowledge_base_controls_are_present():
         "knowledgeBaseName",
         "createKnowledgeBaseButton",
         "knowledgeBaseList",
-        "uploadKnowledgeBaseSelect",
         "knowledgeBaseDocumentList",
         "newKnowledgeBaseConversationButton",
     ):
@@ -75,7 +76,7 @@ def test_user_chat_hides_internal_rag_parameters():
     html = INDEX_HTML.read_text(encoding="utf-8")
 
     assert 'id="answerConversationId" type="hidden"' in html
-    assert 'id="answerTopK" type="hidden" value="3"' in html
+    assert 'id="answerTopK" type="hidden" value="5"' in html
     assert '<details class="side-panel" hidden>' in html
     assert "系统会得到 document_id" not in html
     assert "保存到 conversation" not in html
@@ -104,11 +105,11 @@ def test_composer_hides_answer_style_and_requires_conversation():
 
 def test_frontend_supports_sequential_multi_pdf_upload():
     html = INDEX_HTML.read_text(encoding="utf-8")
-    source = APP_JS.read_text(encoding="utf-8")
+    source = PDF_REVIEW_JS.read_text(encoding="utf-8")
 
     assert 'id="pdfFile"' in html
     assert "multiple" in html
-    assert "async function requestPdfIndex" in source
+    assert 'id="pdfReviewUpload"' in html
+    assert 'id="pdfReviewDirectUpload"' not in html
     assert "for (const [index, file] of files.entries())" in source
-    assert "await requestPdfIndex(" in source
-    assert "renderIngestionStatus()" in source
+    assert 'await request("", {method: "POST", body})' in source

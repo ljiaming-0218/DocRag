@@ -20,6 +20,9 @@ from services.prompt_service import (
         ("这个库里面的文档都讲了些什么。", "summary"),
         ("这些文档的主要内容是什么？", "summary"),
         ("LoRA 的核心机制是什么？", "qa"),
+        ("用三篇论文各举一个结果。", "comparison"),
+        ("两项试验的治疗组各有多少人？", "comparison"),
+        ("这篇试验的治疗组和对照组分别有多少人？", "qa"),
     ],
 )
 def test_rule_router_selects_expected_tool(
@@ -70,6 +73,17 @@ def test_llm_router_falls_back_to_rules_on_failure(monkeypatch):
         "task_type": "summary",
         "scope": "focused",
     }
+
+
+def test_explicit_document_comparison_uses_rules_before_llm(monkeypatch):
+    generate_answer = Mock(return_value='{"task_type":"qa","scope":"focused"}')
+    monkeypatch.setattr(agent_router_service, "generate_answer", generate_answer)
+
+    assert agent_router_service.route_task("两项试验分别报告了什么结果？") == {
+        "task_type": "comparison",
+        "scope": "focused",
+    }
+    generate_answer.assert_not_called()
 
 
 def test_llm_router_rejects_unsupported_response(monkeypatch):

@@ -78,8 +78,8 @@ Harness 管理模型执行任务的运行循环：固定可用工具与文档范
 - 问答和深入研究共用输入框、知识库与文档选择。
 - 研究过程可折叠，展示实际工具步骤、状态和证据来源。
 - 点击引用查看文件名、页码和原文。
-- 当前报告下可继续研究；“新研究”按当前侧栏范围创建独立任务。
-- 历史会话和研究记录支持折叠、查看与删除；运行中研究需先取消。
+- 当前报告下可继续研究，同一会话的各轮共享侧栏入口。点击轮次可回看报告和引用。
+- “新研究”按当前侧栏范围创建独立会话。“删除本轮”移除这一轮，运行中研究需先取消。
 
 ## 系统架构
 
@@ -87,7 +87,7 @@ Harness 管理模型执行任务的运行循环：固定可用工具与文档范
 flowchart TD
     UI[Web 前端：问答 / 深入研究] --> API[FastAPI / JWT / 资源归属校验]
     API --> INGEST[索引任务 / PDF 解析 / 切片]
-    INGEST --> INDEX[版本化索引 / Chroma / BM25]
+    INGEST --> INDEX[版本化索引 / Milvus]
     API --> CHAT[会话 / Rewrite / Router]
     CHAT --> RETRIEVE[Dense / Hybrid / RRF / Rerank]
     RETRIEVE --> INDEX
@@ -104,9 +104,9 @@ flowchart TD
     TASK --> API
 ```
 
-MongoDB 保存业务元数据、会话、研究状态和证据；Chroma 保存向量与 chunk metadata；文件系统保存上传文件。研究 worker 是独立进程，PDF ingestion worker 当前仍在 API 进程内。
+MongoDB 保存业务元数据、会话、研究状态、证据、父块和索引代次。Milvus 保存子块向量。文件系统保存上传文件。研究 worker 是独立进程，PDF ingestion worker 当前仍在 API 进程内。
 
-**技术栈：** Python 3.11、FastAPI、Uvicorn、PyMuPDF、Chroma、BM25、RRF、Sentence Transformers CrossEncoder、MongoDB / PyMongo、HTML / CSS / JavaScript、Docker。
+**技术栈：** Python 3.11、FastAPI、Uvicorn、PyMuPDF、MinerU、Milvus、BM25、RRF、Sentence Transformers CrossEncoder、MongoDB / PyMongo、HTML / CSS / JavaScript、Docker。
 
 默认 Embedding 为 SiliconFlow API 的 `BAAI/bge-m3`，Reranker 为 `BAAI/bge-reranker-base`；Rewrite 与 Answer 通过 OpenAI-compatible API 分别配置。
 
@@ -137,7 +137,8 @@ if (!(Test-Path medrag/backend/.env)) {
 | `EMBEDDING_API_KEY`、`EMBEDDING_API_BASE`、`EMBEDDING_MODEL` | Embedding 配置 |
 | `ANSWER_LLM_API_KEY`、`ANSWER_LLM_BASE_URL`、`ANSWER_LLM_MODEL` | 回答与研究模型；深入研究要求支持 function/tool calling |
 | `REWRITE_LLM_API_KEY`、`REWRITE_LLM_BASE_URL`、`REWRITE_LLM_MODEL` | Rewrite 模型，可与回答模型使用同一供应商 |
-| `RETRIEVAL_MODE` | `dense` 或 `hybrid`；示例文件默认为 `dense` |
+| `ANALYSIS_LLM_API_KEY`、`ANALYSIS_LLM_BASE_URL`、`ANALYSIS_LLM_MODEL` | 可选的跨文档比较、总结和阅读报告模型。模型留空时沿用回答配置 |
+| `RETRIEVAL_MODE` | 默认 `milvus`。旧索引兼容模式为 `three_way`、`dense` 或 `hybrid` |
 | `OCR_ENABLED` | 无需 OCR 时可设为 `false` |
 
 本地目录示例：
@@ -168,6 +169,7 @@ python medrag/backend/start_services.py
 ### 启动（两个终端）
 
 需要分别查看日志时可拆开启动，与统一入口二选一；先停止原进程，避免端口占用。
+Windows 使用本地 `.db` 文件时，请使用统一入口，让 API 和研究 worker 共享同一个 Milvus 服务。
 
 ```powershell
 # 终端 1：API 与前端
@@ -185,10 +187,68 @@ python -m harness.research_worker
 
 仅启动 API 不会自动启动研究 worker，研究任务会等待领取。
 
+### PDF 清洗与人工复核
+
+在独立 Python 环境中安装 `mineru[pipeline]==2.7.6`。将后端 `.env` 的
+`MINERU_EXECUTABLE` 指向该环境的 `mineru.exe`（Windows）或
+`bin/mineru`（Linux），然后重启后端。首次解析可能下载模型，
+`MINERU_TIMEOUT_SECONDS` 默认 900 秒。运行前可以用一份样本检查安装：
+
+```powershell
+$mineruExecutable = "C:\path\to\mineru-env\Scripts\mineru.exe"
+& $mineruExecutable -p sample.pdf -o mineru-output -b pipeline
+```
+
+如果 Windows 上的 ONNX Runtime 在导入时发生 DLL 初始化错误，可在该独立环境
+试用 `onnxruntime==1.20.1` 和 `numpy==2.2.6`。DocRAG 后端环境无需安装 MinerU。
+
+登录后点击侧栏「上传 PDF」，可以同时选择多份文件。每份文件独立排队，解析失败可单独重试。
+人工核查并发布清洗版本后，可在复核页选择知识库和切分策略，再建立 Milvus 索引。
+列表会显示 MinerU 当前步骤、已用时和最近输出时间。MinerU 提供百分比时，
+进度条表示当前步骤。任务会经历 MinerU 解析和规则初洗，完成后
+显示初洗统计并进入「待人工二次核查」。选择内容块可查看原页并修改草稿，
+勾选人工核查确认后发布。已发布的清洗版本可通过
+`GET /pdf-reviews/{document_id}/revisions/{revision_id}` 读取，需携带登录凭证。
+后续修订通过「创建新草稿」进行，每次发布都有独立版本 ID。
+
+MongoDB 保存任务及版本引用。`UPLOAD_DIR/pdf-reviews` 保存原 PDF、
+MinerU 产物和清洗快照，部署时需持久化此目录。原来的 PDF 问答上传入口可照常使用。
+解析失败时，复核列表显示错误码，可在该文档的解析尝试目录查看 `mineru.log`。
+
+### 清洗版本的父子分块与 Milvus 索引
+
+后端默认依赖已包含 Milvus。旧环境可运行 `python -m pip install -r requirements-milvus.txt` 补齐。
+本地开发可在 `.env` 中设置 `MILVUS_URI=E:/DocRAG/runtime/milvus/cleaned.db`，
+并使用单个 API 进程。连接独立 Milvus 时改填服务 URL，并按实际认证需求设置
+`MILVUS_TOKEN`。首次分块只下载 BGE-M3 的 tokenizer 文件。新索引使用
+`EMBEDDING_MODEL=BAAI/bge-m3` 与 1024 维向量。
+
+清洗发布后，在复核页选择索引范围并点击「建立 Milvus 索引」。
+可选择「标准切分」或「语义增强切分」。标准切分按文档结构和句子边界切子块，
+语义增强额外使用 BGE-M3 判断正文的主题变化，表格继续按结构切分。切换策略可
+直接用同一份已发布清洗稿重建，完成校验后切换生效索引。
+`POST /pdf-reviews/{document_id}/index` 提交最新 `cleaned_revision_id`，
+可同时传入自己的 `kb_id` 和 `chunk_strategy`（`standard` 或 `semantic`）。
+用 `GET /pdf-reviews/{document_id}/index` 查看任务与生效代次。
+父块存 MongoDB，子块和引用锚点存 Milvus。子块写入并校验后才切换生效代次。
+失败可重试，前一个生效代次继续保留。在 Windows 使用本地 Milvus 数据库时，
+统一入口会启动一个 Milvus 子进程，供 API 与研究 worker 共用。
+如果该子进程异常退出，检查数据库旁的 `.log` 文件后重启统一入口。
+如果在 Windows Conda 中写入向量时触发 `MSVCP140.dll` 访问冲突，
+可用 `WINDOWS_MSVC_RUNTIME_DLL` 指向兼容的 Microsoft 签名运行库，供当前进程加载。
+
+普通问答使用改写函数返回的一个 Query 检索。无需改写或改写失败时，使用原问题。
+Milvus 的稠密和 BM25 两路各取最多 20 个子块。
+在子块层执行一次 RRF，再回填父块。同一父块只保留融合排名最高的子块作为引用锚点。
+CrossEncoder 对命中的子块打分，生成阶段读取父块，引用仍定位在命中的子块。
+普通问答默认最多返回 5 条证据。
+安装 `requirements-chroma.txt` 并切回 `three_way` 可读取已有 Chroma 文档并恢复旧 API 兼容路径。
+
 ## 使用与演示
 
 1. 注册或登录，创建知识库并上传 PDF，等待索引完成。
 2. 选择整个知识库或部分文档，用“问答”提出事实问题，点击引用核对原文。
+   在知识库文档列表点击「移除」，可将文档从当前知识库中移出，同时保留原 PDF。
 3. 切换“深入研究”，输入需要多步查证的问题，展开过程查看工具执行。
 4. 查看报告与来源，直接继续提问，或点击“新研究”切换任务范围。
 
@@ -227,6 +287,7 @@ result = HfApi().upload_folder(
         "Dockerfile", ".dockerignore", "README.md",
         "medrag/backend/*.py",
         "medrag/backend/requirements.txt",
+        "medrag/backend/requirements-milvus.txt",
         "medrag/backend/.env.example",
         "medrag/frontend/*.js",
         "medrag/frontend/*.html",
@@ -306,6 +367,8 @@ print(result.commit_url)
 | GET | `/conversations/{id}/messages` | 历史消息和来源 |
 | DELETE | `/conversations/{id}` | 删除会话及其消息和来源 |
 | POST | `/research-tasks` | 创建研究任务，可传 `parent_task_id` 继续研究 |
+| GET | `/research-tasks/history` | 获取当前用户最近的研究会话 |
+| GET | `/research-tasks/history/{research_session_id}` | 获取当前用户在该会话里的研究轮次 |
 | POST | `/research-tasks/{task_id}/run` | 加入研究队列 |
 | GET | `/research-tasks/{task_id}` | 状态、步骤、报告与证据 |
 | POST | `/research-tasks/{task_id}/cancel` | 取消任务 |
@@ -354,9 +417,9 @@ python -m pytest -q
 ## 使用边界
 
 - 报告完成状态主要检查结构与引用关联，不能保证每条结论均被原文语义支持；重要结论需回到引用核验。
-- 研究记录入口目前保存在当前浏览器，完整任务保存在服务端，尚无跨设备历史发现列表。
+- 研究会话和轮次保存在服务端。登录同一账号可在其他设备查看最近的研究会话。
 - 模型可能限流或超时，研究任务可能部分完成；默认预算不保证一定生成完整报告。
-- Space 休眠时 API 与 worker 都会停止；普通临时磁盘重启后可能丢失。MongoDB 的任务持久化不等于 Chroma 与上传文件已持久化，参见 [平台存储说明](https://huggingface.co/docs/hub/spaces-sdks-docker#data-persistence)。
+- Space 休眠时 API 与 worker 都会停止；普通临时磁盘重启后可能丢失。MongoDB 的任务持久化不等于 Milvus Lite 与上传文件已持久化，参见 [平台存储说明](https://huggingface.co/docs/hub/spaces-sdks-docker#data-persistence)。
 - 暂无生产容量与并发基准；系统用于文档辅助阅读，不用于医学诊断。
 
 ## 进一步阅读

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from api_errors import APIError
@@ -44,6 +44,8 @@ def get_research_task_store(request: Request) -> MongoResearchTaskStore:
 def public_task(task: ResearchTask) -> dict:
     return {
         "task_id": task.task_id,
+        "research_session_id": task.research_session_id or task.task_id,
+        "research_session_title": task.research_session_title or task.query,
         "parent_task_id": task.parent_task_id,
         "parent_query": (task.followup_context or {}).get("previous_question"),
         "kb_id": task.kb_id,
@@ -110,6 +112,27 @@ async def create_research_task_endpoint(
     except RuntimeError as error:
         raise APIError(503, "RESEARCH_STORE_UNAVAILABLE", str(error)) from error
     return public_task(task)
+
+
+@router.get("/history")
+async def list_research_sessions(
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    store: Annotated[MongoResearchTaskStore, Depends(get_research_task_store)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[dict]:
+    return await store.list_sessions_for_user(user_id, limit)
+
+
+@router.get("/history/{research_session_id}")
+async def list_research_rounds(
+    research_session_id: str,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    store: Annotated[MongoResearchTaskStore, Depends(get_research_task_store)],
+) -> list[dict]:
+    rounds = await store.list_session_rounds_for_user(user_id, research_session_id)
+    if not rounds:
+        raise APIError(404, "RESEARCH_SESSION_NOT_FOUND", "Research session not found")
+    return rounds
 
 
 @router.get("/{task_id}")

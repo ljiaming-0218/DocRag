@@ -6,6 +6,7 @@ from services import llm_service as service
 
 def configure_roles(monkeypatch):
     values = {
+        "ANALYSIS_LLM_MODEL": "",
         "REWRITE_LLM_PROVIDER": "rewrite-provider",
         "REWRITE_LLM_API_KEY": "rewrite-key",
         "REWRITE_LLM_BASE_URL": "https://rewrite.example/v1",
@@ -39,13 +40,24 @@ def make_client_response(content, usage=None):
     return client, create
 
 
-def test_resolve_llm_role_routes_operations():
+def test_resolve_llm_role_routes_operations(monkeypatch):
+    monkeypatch.setattr(service, "ANALYSIS_LLM_MODEL", "")
     assert service.resolve_llm_role("query_rewrite") == "rewrite"
     assert service.resolve_llm_role("summary_query") == "rewrite"
     assert service.resolve_llm_role("task_route") == "rewrite"
     assert service.resolve_llm_role("qa") == "answer"
     assert service.resolve_llm_role("summary") == "answer"
     assert service.resolve_llm_role("report") == "answer"
+
+
+def test_configured_analysis_model_routes_complex_tasks(monkeypatch):
+    monkeypatch.setattr(service, "ANALYSIS_LLM_MODEL", "analysis-model")
+    for operation in ("comparison", "summary", "report"):
+        assert service.resolve_llm_role(operation) == "analysis"
+    assert service.get_llm_config("analysis").model == "analysis-model"
+    assert service.resolve_llm_role("summary_query") == "rewrite"
+    assert service.resolve_llm_role("answer") == "answer"
+    assert service.resolve_llm_role("research_action") == "answer"
 
 
 def test_create_llm_client_caches_each_role_separately(monkeypatch):

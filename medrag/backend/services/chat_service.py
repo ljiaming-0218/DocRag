@@ -6,7 +6,7 @@ from services.agent_router_service import route_task
 from services.document_service import (
     DocumentIndexUnavailableError,
     ensure_document_ready,
-    get_existing_document_for_user,
+    get_searchable_document_for_user as get_existing_document_for_user,
 )
 from services.knowledge_base_service import resolve_knowledge_base_scope
 from services.llm_service import generate_answer
@@ -89,7 +89,7 @@ async def prepare_ask_context(
     conversation_id: str,
     query: str,
     history_limit: int = 6,
-    n_results: int = 3,
+    n_results: int = 5,
     user_type: str | None = None,
     task_type: str = "qa",
     task_scope: str = "focused",
@@ -194,6 +194,7 @@ async def prepare_ask_context(
         status="pending",
     )
 
+    comparison_trace = None
     try:
         rewrite_started_at = perf_counter()
         rewritten_query = await to_thread(
@@ -222,11 +223,13 @@ async def prepare_ask_context(
                 user_id,
                 document_ids,
                 rewritten_query,
-                index_generations=index_generations,
+                index_generations={**index_generations, **scope.get("review_index_generations", {})},
                 original_query=query,
+                document_filenames=document_filenames,
             )
             sources = comparison_result["sources"]
             retrieval_queries = comparison_result["retrieval_queries"]
+            comparison_trace = comparison_result["comparison_trace"]
         elif task_type == "summary":
             summary_result = await to_thread(
                 search_summary_chunks,
@@ -240,30 +243,30 @@ async def prepare_ask_context(
             )
             sources = summary_result["sources"]
             retrieval_queries = summary_result["retrieval_queries"]
-        elif kb_id:
-            retrieval_queries = list(
-                dict.fromkeys([query, rewritten_query])
-            )
-            sources = await to_thread(
-                search_relevant_chunks_for_document_queries,
-                user_id,
-                document_ids,
-                retrieval_queries,
-                n_results,
-                index_generations,
-            )
         else:
-            retrieval_queries = list(
-                dict.fromkeys([query, rewritten_query])
+            retrieval_queries = (
+                [rewritten_query]
+                if task_type == "qa"
+                else list(dict.fromkeys([query, rewritten_query]))
             )
-            sources = await to_thread(
-                search_relevant_chunks_for_queries,
-                user_id,
-                conversation["document_id"],
-                retrieval_queries,
-                n_results,
-                index_generations.get(conversation["document_id"]),
-            )
+            if kb_id:
+                sources = await to_thread(
+                    search_relevant_chunks_for_document_queries,
+                    user_id,
+                    document_ids,
+                    retrieval_queries,
+                    n_results,
+                    index_generations,
+                )
+            else:
+                sources = await to_thread(
+                    search_relevant_chunks_for_queries,
+                    user_id,
+                    conversation["document_id"],
+                    retrieval_queries,
+                    n_results,
+                    index_generations.get(conversation["document_id"]),
+                )
         retrieval_ms = (perf_counter() - retrieval_started_at) * 1000
 
         _enrich_source_filenames(sources, document_filenames)
@@ -315,6 +318,7 @@ async def prepare_ask_context(
         "task_scope": task_scope,
         "rewritten_query": rewritten_query,
         "retrieval_queries": retrieval_queries,
+        "comparison_trace": comparison_trace,
         "user_message": user_message,
         "sources": sources,
         "sources_count": len(sources),
@@ -477,6 +481,7 @@ async def ask_conversation(
         "sources_count": context["sources_count"],
         "rewritten_query": context["rewritten_query"],
         "retrieval_queries": context["retrieval_queries"],
+        **({"comparison_trace": context["comparison_trace"]} if context.get("comparison_trace") is not None else {}),
         "assistant_message": assistant_message,
         "task_type": task_type,
         "task_scope": task_scope,

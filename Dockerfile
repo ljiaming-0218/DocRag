@@ -31,6 +31,7 @@ RUN mkdir -p \
     && chown -R user:user /home/user/app
 
 COPY medrag/backend/requirements.txt /tmp/requirements.txt
+COPY medrag/backend/requirements-milvus.txt /tmp/requirements-milvus.txt
 
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 

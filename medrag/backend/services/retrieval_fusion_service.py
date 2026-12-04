@@ -66,7 +66,9 @@ def reciprocal_rank_fusion(
                 for field, value in candidate.items():
                     if field in {"元数据", "retrieval_sources"}:
                         continue
-                    if value is not None and base_candidate.get(field) is None:
+                    if field == "retrieval_routes" and value:
+                        base_candidate[field] = list(dict.fromkeys([*(base_candidate.get(field) or []), *value]))
+                    elif value is not None and base_candidate.get(field) is None:
                         base_candidate[field] = value
                 base_candidate["元数据"].update(
                     candidate.get("元数据") or {}

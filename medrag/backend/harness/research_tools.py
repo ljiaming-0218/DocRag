@@ -1,8 +1,9 @@
 from asyncio import to_thread
 from datetime import datetime, timezone
 
-from harness.research_task import ResearchTask, DEFAULT_RESEARCH_WALL_SECONDS
+from harness.research_task import ResearchTask, DEFAULT_RESEARCH_WALL_SECONDS, research_generations
 from services.knowledge_base_service import resolve_knowledge_base_scope
+from services.review_retrieval_service import has_review_chunks
 from services.vector_store_service import has_chunks
 
 
@@ -43,12 +44,13 @@ async def ensure_task_scope(task: ResearchTask) -> None:
         )
     except (LookupError, PermissionError, ValueError, RuntimeError):
         _stop(task, "document_scope_unavailable")
-    if scope["index_generations"] != task.index_generations:
+    if research_generations(scope) != task.index_generations:
         _stop(task, "index_generation_changed")
     for document_id in task.document_ids:
+        check = has_review_chunks if document_id in scope.get("review_index_generations", {}) else has_chunks
         try:
             available = await to_thread(
-                has_chunks, task.owner_id, document_id,
+                check, task.owner_id, document_id,
                 task.index_generations[document_id],
             )
         except RuntimeError:

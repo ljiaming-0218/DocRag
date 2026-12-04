@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -69,6 +70,24 @@ def test_other_user_cannot_read_task(client):
     response = client.get("/research-tasks/task-1")
     assert response.status_code == 404
     assert response.json()["error"] == "RESEARCH_TASK_NOT_FOUND"
+
+
+def test_research_history_is_owner_scoped(client):
+    latest = {"task_id": "child", "research_session_id": "root", "status": "completed"}
+    rounds = AsyncMock(side_effect=lambda owner, _: [latest] if owner == "user-1" else [])
+    sessions = AsyncMock(return_value=[{"research_session_id": "root", "latest": latest, "round_count": 2}])
+    client.app.state.research_task_store = SimpleNamespace(
+        list_sessions_for_user=sessions, list_session_rounds_for_user=rounds,
+    )
+
+    result = client.get("/research-tasks/history?limit=10")
+    assert result.status_code == 200
+    assert result.json()[0]["round_count"] == 2
+    sessions.assert_awaited_once_with("user-1", 10)
+    assert client.get("/research-tasks/history/root").json() == [latest]
+    client.app.dependency_overrides[get_current_user_id] = lambda: "user-2"
+    assert client.get("/research-tasks/history/root").status_code == 404
+    rounds.assert_awaited_with("user-2", "root")
 
 
 def test_create_rejects_unavailable_index(client, monkeypatch):

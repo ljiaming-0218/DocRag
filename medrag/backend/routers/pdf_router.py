@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Header, Response, UploadFile
 
 from api_errors import APIError
+from config import LEGACY_CHROMA_ENABLED
 from dependencies.auth import get_current_user_id, require_matching_user
 from services.chunk_validation_service import validate_chunk_params
 from services.llm_service import LLMServiceError, generate_answer
@@ -13,7 +14,7 @@ from services.document_service import (
     DocumentNotReadyError,
     IndexActivationConflictError,
     ensure_document_ready,
-    get_existing_document_for_user,
+    get_searchable_document_for_user as get_existing_document_for_user,
 )
 from services.prompt_service import build_rag_prompt
 from services.text_splitter_service import (
@@ -82,7 +83,7 @@ async def search_pdf(
     document_id: str,
     query: str,
     authenticated_user_id: Annotated[str, Depends(get_current_user_id)],
-    n_results: int = 3,
+    n_results: int = 5,
 ) -> dict:
     try:
         user_id = require_matching_user(authenticated_user_id, user_id)
@@ -124,6 +125,8 @@ async def index_pdfs(
 ) -> dict:
     try:
         user_id = require_matching_user(authenticated_user_id, user_id)
+        if not LEGACY_CHROMA_ENABLED:
+            raise APIError(410, "CHROMA_INDEX_RETIRED", "请从上传 PDF 弹窗建立 Milvus 索引")
         payload, status_code = await submit_index(
             user_id=user_id,
             file=file,
@@ -188,7 +191,7 @@ async def preview_rag_prompt(
     document_id: str,
     query: str,
     authenticated_user_id: Annotated[str, Depends(get_current_user_id)],
-    n_results: int = 3,
+    n_results: int = 5,
 ) -> dict:
     try:
         user_id = require_matching_user(authenticated_user_id, user_id)
@@ -225,7 +228,7 @@ async def answer_pdf_question(
     document_id: str,
     query: str,
     authenticated_user_id: Annotated[str, Depends(get_current_user_id)],
-    n_results: int = 3,
+    n_results: int = 5,
 ) -> dict:
     try:
         user_id = require_matching_user(authenticated_user_id, user_id)

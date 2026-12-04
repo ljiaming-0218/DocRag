@@ -1,0 +1,955 @@
+{
+  "dataset_id": "t2d-hybrid-v1",
+  "case_count": 36,
+  "cases": [
+    {
+      "case_id": "T2D-001",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "exact_entity",
+        "numeric"
+      ],
+      "question": "SUGAR-DM-HF 试验中，恩格列净相对安慰剂使左心室收缩末期容积指数下降多少？",
+      "answerable": true,
+      "reference_answer": "6.0 mL/m²。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-001-E1",
+          "document_key": "PMC7864599",
+          "page": 1,
+          "text": "reduced lv endsystolic volume index by 6.0 (95% ci, -10.8 to -1.2) ml/m2"
+        }
+      ],
+      "document_key": "PMC7864599"
+    },
+    {
+      "case_id": "T2D-002",
+      "scenario": "single_turn",
+      "category": "source_check",
+      "tags": [
+        "acronym",
+        "negation"
+      ],
+      "question": "EMBODY 的组内结果能否证明恩格列净在 HRV 和 HRT 上显著优于安慰剂？按组间结果回答。",
+      "answerable": true,
+      "reference_answer": "两组在 HRV 和 HRT 的组间比较均无显著差异。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-002-E1",
+          "document_key": "PMC7519555",
+          "page": 1,
+          "text": "intergroup comparison on hrv and hrt showed no significant difference between the empagliflozin and placebo groups"
+        }
+      ],
+      "document_key": "PMC7519555"
+    },
+    {
+      "case_id": "T2D-003",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "paraphrase"
+      ],
+      "question": "连续治疗一年后，DAPA-LVH 试验用心脏磁共振评估的左室质量，与安慰剂相比变化是多少？",
+      "answerable": true,
+      "reference_answer": "绝对平均差 −2.82 g（95% CI −5.13 至 −0.51 g）。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-003-E1",
+          "document_key": "PMC8202417",
+          "page": 1,
+          "text": "absolute mean change of -2.82g [95% confidence interval (ci): -5.13 to -0.51, p = 0.018]"
+        }
+      ],
+      "document_key": "PMC8202417"
+    },
+    {
+      "case_id": "T2D-004",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "population_constraint",
+        "numeric"
+      ],
+      "question": "EMPACEF 的人体试验里，用药组比安慰剂组轻了多少？",
+      "answerable": true,
+      "reference_answer": "体重减少约 2.6 kg。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-004-E1",
+          "document_key": "PMC7919089",
+          "page": 1,
+          "text": "t2d patients treated with empa significantly lost weight (− 2.6 kg [− 1.2; − 3.7])"
+        }
+      ],
+      "document_key": "PMC7919089"
+    },
+    {
+      "case_id": "T2D-005",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "arm_constraint",
+        "numeric"
+      ],
+      "question": "在 survodutide 剂量探索中，DG3 治疗 16 周后 HbA1c 平均变化多少？",
+      "answerable": true,
+      "reference_answer": "下降 1.71 个百分点（−18.72 mmol/mol）。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-005-E1",
+          "document_key": "PMC10844353",
+          "page": 1,
+          "text": "dg3 (n=36), −18.72 mmol/mol (−21.15, −16.29; −1.71% [−1.94, −1.49])"
+        }
+      ],
+      "document_key": "PMC10844353"
+    },
+    {
+      "case_id": "T2D-006",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "alternate_span"
+      ],
+      "question": "二甲双胍作为底药时，加 dorzagliatin 相比加安慰剂，24 周 HbA1c 的估计治疗差是多少？",
+      "answerable": true,
+      "reference_answer": "−0.66 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1,
+        2
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-006-E1",
+          "alternatives": [
+            {
+              "document_key": "PMC9117147",
+              "page": 1,
+              "text": "estimated treatment difference, −0.66%; 95% ci: −0.79, −0.53; p < 0.0001"
+            },
+            {
+              "document_key": "PMC9117147",
+              "page": 2,
+              "text": "estimated treatment difference (etd), −0.66%; 95% ci: −0.79, −0.53; p < 0.0001"
+            }
+          ]
+        }
+      ],
+      "document_key": "PMC9117147"
+    },
+    {
+      "case_id": "T2D-007",
+      "scenario": "single_turn",
+      "category": "source_check",
+      "tags": [
+        "negation",
+        "paraphrase"
+      ],
+      "question": "ASSET 里，两种药治疗 12 周后，心脏周围脂肪变化有明确组间差异吗？",
+      "answerable": true,
+      "reference_answer": "未观察到心包、心外膜及心脏旁脂肪变化的组间差异。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-007-E1",
+          "document_key": "PMC7852076",
+          "page": 1,
+          "text": "no differences from baseline were observed between the two groups regarding changes in pericardial, epicardial, and paracardial fat content"
+        }
+      ],
+      "document_key": "PMC7852076"
+    },
+    {
+      "case_id": "T2D-008",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "exact_entity"
+      ],
+      "question": "DIVERSITY-CVR 中，体重至少减掉 3% 的比例，达格列净和西格列汀两组分别是多少？",
+      "answerable": true,
+      "reference_answer": "54.4% 和 19.6%。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-008-E1",
+          "document_key": "PMC6945792",
+          "page": 1,
+          "text": "body weight loss of ≥ 3.0% was significantly achieved in the dapagliflozin group (54.4 vs. 19.6%, p < 0.001)"
+        }
+      ],
+      "document_key": "PMC6945792"
+    },
+    {
+      "case_id": "T2D-009",
+      "scenario": "single_turn",
+      "category": "source_check",
+      "tags": [
+        "negation",
+        "acronym"
+      ],
+      "question": "CONCLUDE 的主要终点支持德谷胰岛素 U200 显著减少总体症状性低血糖吗？",
+      "answerable": true,
+      "reference_answer": "不支持。率比 0.88，95% CI 0.73–1.06。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-009-E1",
+          "document_key": "PMC7054369",
+          "page": 1,
+          "text": "overall symptomatic hypoglycaemia was not significantly lower with degludec u200 vs glargine u300 (rate ratio [rr] 0.88 [95% ci 0.73, 1.06])"
+        }
+      ],
+      "document_key": "PMC7054369"
+    },
+    {
+      "case_id": "T2D-010",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "exact_entity"
+      ],
+      "question": "探索性 DAPAHEART 试验一共随机了多少人，各组分别多少？",
+      "answerable": true,
+      "reference_answer": "共 16 人，两组各 8 人。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-010-E1",
+          "document_key": "PMC9440459",
+          "page": 1,
+          "text": "16 patients were randomized to dapagliflozin (n = 8) or placebo (n = 8)"
+        }
+      ],
+      "document_key": "PMC9440459"
+    },
+    {
+      "case_id": "T2D-011",
+      "scenario": "single_turn",
+      "category": "source_check",
+      "tags": [
+        "negation",
+        "time_constraint"
+      ],
+      "question": "GLoW 中，在糖尿病教育上加体重管理，12 个月时额外的 HbA1c 改善达到统计显著了吗？",
+      "answerable": true,
+      "reference_answer": "未达到。组间差 −0.84 mmol/mol，p=0.44。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-011-E1",
+          "document_key": "PMC12021704",
+          "page": 1,
+          "text": "difference: −0.84 [95% ci −2.99, 1.31] mmol/mol, p=0.44"
+        }
+      ],
+      "document_key": "PMC12021704"
+    },
+    {
+      "case_id": "T2D-012",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "paraphrase",
+        "numeric"
+      ],
+      "question": "有一项三周试验把进食集中在每天一段时间，这样做后每天血糖处于正常范围多久？对照期呢？",
+      "answerable": true,
+      "reference_answer": "限时进食期 15.1 小时/天，对照期 12.2 小时/天。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-012-E1",
+          "document_key": "PMC9477920",
+          "page": 1,
+          "text": "increased the time spent in the normoglycaemic range (15.1±0.8 vs 12.2±1.1 h per day, p=0.01)"
+        }
+      ],
+      "document_key": "PMC9477920"
+    },
+    {
+      "case_id": "T2D-013",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "acronym",
+        "direction"
+      ],
+      "question": "杏仁为主的低碳水饮食相比低脂饮食，GLP-1 浓度更高还是更低？",
+      "answerable": true,
+      "reference_answer": "杏仁低碳水饮食组更高（p<0.05）。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-013-E1",
+          "document_key": "PMC7601479",
+          "page": 1,
+          "text": "the glp-1 concentration in the alcd group was higher than that in the lfd group (p < 0.05)"
+        }
+      ],
+      "document_key": "PMC7601479"
+    },
+    {
+      "case_id": "T2D-014",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "acronym"
+      ],
+      "question": "12 周地中海饮食干预后，血浆促炎细胞因子 IL-6 下降幅度是多少？",
+      "answerable": true,
+      "reference_answer": "相对基线下降 49%。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-014-E1",
+          "document_key": "PMC8065815",
+          "page": 1,
+          "text": "reduced plasma levels of the proinflammatory cytokine il-6 (by 49%, p = 0.016)"
+        }
+      ],
+      "document_key": "PMC8065815"
+    },
+    {
+      "case_id": "T2D-015",
+      "scenario": "single_turn",
+      "category": "term",
+      "tags": [
+        "term",
+        "exact_entity"
+      ],
+      "question": "DOSE-EX 用来衡量 β 细胞功能的 late-phase disposition index，是哪两个量的乘积？",
+      "answerable": true,
+      "reference_answer": "胰岛素分泌量与胰岛素敏感性的乘积。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-015-E1",
+          "document_key": "PMC10229430",
+          "page": 1,
+          "text": "latephase disposition index (insulin secretion multiplied by insulin sensitivity)"
+        }
+      ],
+      "document_key": "PMC10229430"
+    },
+    {
+      "case_id": "T2D-016",
+      "scenario": "single_turn",
+      "category": "term",
+      "tags": [
+        "term",
+        "acronym"
+      ],
+      "question": "结构化运动的 PLOS ONE 试验用 HOMA-IR 评估哪项生理特征？",
+      "answerable": true,
+      "reference_answer": "胰岛素抵抗。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        2
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-016-E1",
+          "document_key": "PMC11108169",
+          "page": 2,
+          "text": "homeostasis model assessment for insulin resistance (homair)"
+        }
+      ],
+      "document_key": "PMC11108169"
+    },
+    {
+      "case_id": "T2D-017",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "paraphrase"
+      ],
+      "question": "手机 App 搭配胸部佩戴设备的运动试验中，两组各有多大比例达到每周 150 分钟运动目标？",
+      "answerable": true,
+      "reference_answer": "对照组 29/41（71%），干预组 18/44（41%）。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-017-E1",
+          "document_key": "PMC7902189",
+          "page": 1,
+          "text": "control group (29/41, 71%) than in the intervention group (18/44, 41%) met the 150-minute target"
+        }
+      ],
+      "document_key": "PMC7902189"
+    },
+    {
+      "case_id": "T2D-018",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "population_constraint"
+      ],
+      "question": "给肥胖且已用胰岛素的 2 型糖尿病患者提供低能量全代餐，12 个月时两组平均减重多少？",
+      "answerable": true,
+      "reference_answer": "干预组 9.8 kg，对照组 5.6 kg。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-018-E1",
+          "document_key": "PMC7039597",
+          "page": 1,
+          "text": "mean weight loss at 12 months was 9.8 kg (sd 4.9) in the intervention and 5.6 kg (sd 6.1) in the control group"
+        }
+      ],
+      "document_key": "PMC7039597"
+    },
+    {
+      "case_id": "T2D-019",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "time_constraint"
+      ],
+      "question": "基层医疗每月提供 fasting-mimicking diet，12 个月时对 HbA1c 的估计治疗效应是多少？",
+      "answerable": true,
+      "reference_answer": "−3.2 mmol/mol，约 −0.3 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-019-E1",
+          "document_key": "PMC11153305",
+          "page": 1,
+          "text": "hba1c (−3.2 mmol/mol; 95% ci −6.2, −0.2 and −0.3%; 95% ci −0.6, −0.0; p=0.04)"
+        }
+      ],
+      "document_key": "PMC11153305"
+    },
+    {
+      "case_id": "T2D-020",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "exact_entity"
+      ],
+      "question": "T2Diet 的线上低碳水方案在常规照护基础上，对 HbA1c 的估计组间差是多少？",
+      "answerable": true,
+      "reference_answer": "−0.65 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-020-E1",
+          "document_key": "PMC10460437",
+          "page": 1,
+          "text": "reductions in hba1c -0.65% (95% ci: -0.99 to -0.30; p < 0.0001)"
+        }
+      ],
+      "document_key": "PMC10460437"
+    },
+    {
+      "case_id": "T2D-021",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "paraphrase",
+        "numeric"
+      ],
+      "question": "基层诊所让患者用手机传自测血糖、由医生反馈，三个月时 HbA1c 比对照多降低多少？",
+      "answerable": true,
+      "reference_answer": "0.30 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-021-E1",
+          "document_key": "PMC7066511",
+          "page": 1,
+          "text": "adjusted mean difference to control −0.30%, 95% ci −0.50 to −0.11; p=.003"
+        }
+      ],
+      "document_key": "PMC7066511"
+    },
+    {
+      "case_id": "T2D-022",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "time_constraint",
+        "numeric"
+      ],
+      "question": "低碳水营养辅导配合 CGM 的项目，增强照护组在 12 个月时 HbA1c 比常规照护组多降多少？",
+      "answerable": true,
+      "reference_answer": "0.41 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-022-E1",
+          "document_key": "PMC8851329",
+          "page": 1,
+          "text": "hba1c decreased by 0.41% (4.5 mmol/mol; p=.04) more from baseline to 12 months"
+        }
+      ],
+      "document_key": "PMC8851329"
+    },
+    {
+      "case_id": "T2D-023",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "acronym"
+      ],
+      "question": "使用预混胰岛素的受试者，采用实时或回顾式 FGM 后，3 个月 TIR 分别改变多少？",
+      "answerable": true,
+      "reference_answer": "实时组 +6.5 个百分点，回顾式组 −1.1 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-023-E1",
+          "document_key": "PMC8867069",
+          "page": 1,
+          "text": "in the realtime fgm group (6.5%) compared with the retrospective fgm group (-1.1%) (p = 0.014)"
+        }
+      ],
+      "document_key": "PMC8867069"
+    },
+    {
+      "case_id": "T2D-024",
+      "scenario": "single_turn",
+      "category": "source_check",
+      "tags": [
+        "exact_entity",
+        "source"
+      ],
+      "question": "Equil 贴片泵那篇论文，和它做对照的是哪款传统导管泵？",
+      "answerable": true,
+      "reference_answer": "Medtronic MMT-712。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-024-E1",
+          "document_key": "PMC11006617",
+          "page": 1,
+          "text": "the equil patch insulin pump has similar efficacy in clinical practice as the medtronic mmt-712 insulin pump"
+        }
+      ],
+      "document_key": "PMC11006617"
+    },
+    {
+      "case_id": "T2D-025",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "alternate_span",
+        "population_constraint"
+      ],
+      "question": "非透析成人 2 型糖尿病的全自动闭环交叉试验中，闭环期和对照期的目标范围内时间比例分别是多少？",
+      "answerable": true,
+      "reference_answer": "66.3% 和 32.3%。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1,
+        2
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-025-E1",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "was 66.3% ± 14.9% with closedloop therapy versus 32.3% ± 24.7% with control therapy"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 2,
+              "text": "66.3% ± 14.9% versus 32.3% ± 24.7%, respectively"
+            }
+          ]
+        }
+      ],
+      "document_key": "PMC9873557"
+    },
+    {
+      "case_id": "T2D-026",
+      "scenario": "single_turn",
+      "category": "fact",
+      "tags": [
+        "numeric",
+        "population_constraint"
+      ],
+      "question": "在需要透析的 2 型糖尿病成人中，闭环相对标准胰岛素治疗增加了多少个百分点的目标范围内时间？",
+      "answerable": true,
+      "reference_answer": "15.1 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-026-E1",
+          "document_key": "PMC8363503",
+          "page": 1,
+          "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5% with control; mean difference, 15.1 percentage points"
+        }
+      ],
+      "document_key": "PMC8363503"
+    },
+    {
+      "case_id": "T2D-027",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "tags": [
+        "cross_document",
+        "endpoint_constraint"
+      ],
+      "question": "SUGAR-DM-HF 和 DAPA-LVH 分别用哪个左室影像指标报告了改善？请给出两项效应值。",
+      "answerable": true,
+      "reference_answer": "SUGAR-DM-HF 的左室收缩末期容积指数降 6.0 mL/m²；DAPA-LVH 的左室质量降 2.82 g。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-027-E1",
+          "document_key": "PMC7864599",
+          "page": 1,
+          "text": "reduced lv endsystolic volume index by 6.0 (95% ci, -10.8 to -1.2) ml/m2"
+        },
+        {
+          "evidence_id": "T2D-027-E2",
+          "document_key": "PMC8202417",
+          "page": 1,
+          "text": "absolute mean change of -2.82g [95% confidence interval (ci): -5.13 to -0.51, p = 0.018]"
+        }
+      ],
+      "document_keys": [
+        "PMC7864599",
+        "PMC8202417"
+      ]
+    },
+    {
+      "case_id": "T2D-028",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "tags": [
+        "cross_document",
+        "negation"
+      ],
+      "question": "GLoW 和每月模拟禁食饮食的基层试验中，哪一项在 12 个月观察到显著的 HbA1c 组间改善？给出两项文献的数值。",
+      "answerable": true,
+      "reference_answer": "每月模拟禁食试验显著（−3.2 mmol/mol，p=0.04）；GLoW 未达显著（−0.84 mmol/mol，p=0.44）。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-028-E1",
+          "document_key": "PMC12021704",
+          "page": 1,
+          "text": "difference: −0.84 [95% ci −2.99, 1.31] mmol/mol, p=0.44"
+        },
+        {
+          "evidence_id": "T2D-028-E2",
+          "document_key": "PMC11153305",
+          "page": 1,
+          "text": "hba1c (−3.2 mmol/mol; 95% ci −6.2, −0.2 and −0.3%; 95% ci −0.6, −0.0; p=0.04)"
+        }
+      ],
+      "document_keys": [
+        "PMC12021704",
+        "PMC11153305"
+      ]
+    },
+    {
+      "case_id": "T2D-029",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "tags": [
+        "cross_document",
+        "population_constraint"
+      ],
+      "question": "两项全自动闭环交叉试验中，普通成人组和需要透析的成人组，在闭环期各有多少时间处于研究定义的目标血糖范围？",
+      "answerable": true,
+      "reference_answer": "普通成人 66.3%，透析成人 52.8%。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1,
+        2
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-029-E1",
+          "alternatives": [
+            {
+              "document_key": "PMC9873557",
+              "page": 1,
+              "text": "was 66.3% ± 14.9% with closedloop therapy versus 32.3% ± 24.7% with control therapy"
+            },
+            {
+              "document_key": "PMC9873557",
+              "page": 2,
+              "text": "66.3% ± 14.9% versus 32.3% ± 24.7%, respectively"
+            }
+          ]
+        },
+        {
+          "evidence_id": "T2D-029-E2",
+          "document_key": "PMC8363503",
+          "page": 1,
+          "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5% with control; mean difference, 15.1 percentage points"
+        }
+      ],
+      "document_keys": [
+        "PMC9873557",
+        "PMC8363503"
+      ]
+    },
+    {
+      "case_id": "T2D-030",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "tags": [
+        "cross_document",
+        "time_constraint"
+      ],
+      "question": "手机上传自测血糖并获医生反馈，与低碳水营养辅导加 CGM，这两项不同研究各报告了多少额外的 HbA1c 降幅？对应时间点是什么？",
+      "answerable": true,
+      "reference_answer": "手机反馈试验三个月多降 0.30 个百分点；营养辅导加 CGM 项目 12 个月多降 0.41 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-030-E1",
+          "document_key": "PMC7066511",
+          "page": 1,
+          "text": "adjusted mean difference to control −0.30%, 95% ci −0.50 to −0.11; p=.003"
+        },
+        {
+          "evidence_id": "T2D-030-E2",
+          "document_key": "PMC8851329",
+          "page": 1,
+          "text": "hba1c decreased by 0.41% (4.5 mmol/mol; p=.04) more from baseline to 12 months"
+        }
+      ],
+      "document_keys": [
+        "PMC7066511",
+        "PMC8851329"
+      ]
+    },
+    {
+      "case_id": "T2D-031",
+      "scenario": "single_turn",
+      "category": "summary",
+      "tags": [
+        "cross_document",
+        "three_evidence"
+      ],
+      "question": "用三篇论文各举一个结果：限时进食的正常血糖时间、地中海饮食的 IL-6、低能量全代餐的体重。",
+      "answerable": true,
+      "reference_answer": "限时进食 15.1 对 12.2 小时/天；地中海饮食相对基线 IL-6 下降 49%；低能量全代餐组和对照组分别减重 9.8 和 5.6 kg。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-031-E1",
+          "document_key": "PMC9477920",
+          "page": 1,
+          "text": "increased the time spent in the normoglycaemic range (15.1±0.8 vs 12.2±1.1 h per day, p=0.01)"
+        },
+        {
+          "evidence_id": "T2D-031-E2",
+          "document_key": "PMC8065815",
+          "page": 1,
+          "text": "reduced plasma levels of the proinflammatory cytokine il-6 (by 49%, p = 0.016)"
+        },
+        {
+          "evidence_id": "T2D-031-E3",
+          "document_key": "PMC7039597",
+          "page": 1,
+          "text": "mean weight loss at 12 months was 9.8 kg (sd 4.9) in the intervention and 5.6 kg (sd 6.1) in the control group"
+        }
+      ],
+      "document_keys": [
+        "PMC9477920",
+        "PMC8065815",
+        "PMC7039597"
+      ]
+    },
+    {
+      "case_id": "T2D-032",
+      "scenario": "single_turn",
+      "category": "comparison",
+      "tags": [
+        "cross_document",
+        "endpoint_constraint"
+      ],
+      "question": "请分别列出实时 FGM 和透析全自动闭环两项试验报告的血糖目标范围指标变化，并标明各自对照。",
+      "answerable": true,
+      "reference_answer": "实时 FGM 组 +6.5 个百分点，回顾式 FGM 组 −1.1；透析全自动闭环和标准胰岛素治疗分别为 52.8% 与 37.7%，差 15.1 个百分点。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [
+        1
+      ],
+      "gold_evidence": [
+        {
+          "evidence_id": "T2D-032-E1",
+          "document_key": "PMC8867069",
+          "page": 1,
+          "text": "in the realtime fgm group (6.5%) compared with the retrospective fgm group (-1.1%) (p = 0.014)"
+        },
+        {
+          "evidence_id": "T2D-032-E2",
+          "document_key": "PMC8363503",
+          "page": 1,
+          "text": "52.8 ± 12.5% with closedloop versus 37.7 ± 20.5% with control; mean difference, 15.1 percentage points"
+        }
+      ],
+      "document_keys": [
+        "PMC8867069",
+        "PMC8363503"
+      ]
+    },
+    {
+      "case_id": "T2D-033",
+      "scenario": "single_turn",
+      "category": "unanswerable",
+      "tags": [
+        "time_not_reported"
+      ],
+      "question": "GLoW 随机试验发表的 60 个月实测 HbA1c 组间差和 95% CI 是多少？",
+      "answerable": false,
+      "reference_answer": "论文报告 6 和 12 个月的 HbA1c，未提供 60 个月实测组间差和区间。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [],
+      "gold_evidence": []
+    },
+    {
+      "case_id": "T2D-034",
+      "scenario": "single_turn",
+      "category": "unanswerable",
+      "tags": [
+        "wrong_comparator"
+      ],
+      "question": "DAPA-LVH 把达格列净和恩格列净直接随机对照后，12 个月左室质量的组间差是多少？",
+      "answerable": false,
+      "reference_answer": "DAPA-LVH 用的是安慰剂对照，没有该头对头比较。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [],
+      "gold_evidence": []
+    },
+    {
+      "case_id": "T2D-035",
+      "scenario": "single_turn",
+      "category": "unanswerable",
+      "tags": [
+        "wrong_population",
+        "wrong_arm"
+      ],
+      "question": "CONCLUDE 里德谷胰岛素 U100 和甘精胰岛素 U100 在青少年 1 型糖尿病队列中的总体症状性低血糖率比是多少？",
+      "answerable": false,
+      "reference_answer": "该试验研究的是成人 2 型糖尿病，比较德谷 U200 和甘精 U300。未报告所问队列及比较。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [],
+      "gold_evidence": []
+    },
+    {
+      "case_id": "T2D-036",
+      "scenario": "single_turn",
+      "category": "unanswerable",
+      "tags": [
+        "endpoint_not_reported"
+      ],
+      "question": "同一项实时与回顾式 FGM 的随机试验中，药物调整结束后五年，两组全因死亡的风险比是多少？",
+      "answerable": false,
+      "reference_answer": "文献未提供五年全因死亡风险比。",
+      "retrieval_scope": "full_corpus",
+      "gold_pages": [],
+      "gold_evidence": []
+    }
+  ]
+}

@@ -8,6 +8,12 @@ import openai
 from openai import OpenAI
 
 from config import (
+    ANALYSIS_LLM_API_KEY,
+    ANALYSIS_LLM_BASE_URL,
+    ANALYSIS_LLM_MAX_RETRIES,
+    ANALYSIS_LLM_MODEL,
+    ANALYSIS_LLM_PROVIDER,
+    ANALYSIS_LLM_TIMEOUT_SECONDS,
     ANSWER_LLM_API_KEY,
     ANSWER_LLM_BASE_URL,
     ANSWER_LLM_MAX_RETRIES,
@@ -26,7 +32,8 @@ from config import (
 logger = logging.getLogger("uvicorn.error")
 _clients: dict[str, OpenAI] = {}
 _client_lock = Lock()
-REWRITE_OPERATIONS = {"task_route", "query_rewrite", "summary_query"}
+REWRITE_OPERATIONS = {"task_route", "query_rewrite", "summary_query", "comparison_query"}
+ANALYSIS_OPERATIONS = {"comparison", "summary", "report"}
 _usage_records: ContextVar[list[dict] | None] = ContextVar(
     "llm_usage_records",
     default=None,
@@ -84,12 +91,24 @@ def record_llm_usage(response, operation: str, role: str) -> None:
 
 
 def resolve_llm_role(operation: str) -> str:
-    if operation.strip().lower() in REWRITE_OPERATIONS:
+    operation = operation.strip().lower()
+    if operation in REWRITE_OPERATIONS:
         return "rewrite"
+    if ANALYSIS_LLM_MODEL and operation in ANALYSIS_OPERATIONS:
+        return "analysis"
     return "answer"
 
 
 def get_llm_config(role: str) -> LLMRoleConfig:
+    if role == "analysis":
+        return LLMRoleConfig(
+            provider=ANALYSIS_LLM_PROVIDER,
+            api_key=ANALYSIS_LLM_API_KEY,
+            base_url=ANALYSIS_LLM_BASE_URL,
+            model=ANALYSIS_LLM_MODEL,
+            timeout_seconds=ANALYSIS_LLM_TIMEOUT_SECONDS,
+            max_retries=ANALYSIS_LLM_MAX_RETRIES,
+        )
     if role == "rewrite":
         return LLMRoleConfig(
             provider=REWRITE_LLM_PROVIDER,

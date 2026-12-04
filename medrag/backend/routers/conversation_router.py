@@ -33,7 +33,7 @@ class AskConversationRequest(BaseModel):
     user_id: str
     query: str = Field(min_length=1)
     history_limit: int = Field(default=6, ge=1, le=20)
-    n_results: int = Field(default=3, ge=1, le=10)
+    n_results: int = Field(default=5, ge=1, le=10)
     user_type: str | None = None
 
 

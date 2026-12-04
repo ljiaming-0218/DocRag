@@ -1,11 +1,14 @@
 from pathlib import Path
 from os import environ
 from dotenv import load_dotenv
+from services.windows_runtime import preload_msvc
 
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env", override=True)
+
+_msvc_runtime = preload_msvc()
 
 APP_VERSION = environ.get("APP_VERSION", "dev").strip() or "dev"
 BUILD_COMMIT = (
@@ -28,8 +31,14 @@ EMBEDDING_API_BASE = (
         "https://api.siliconflow.cn/v1",
     ).strip().rstrip("/")
 )
-CHROMA_DIR = Path(environ["CHROMA_DIR"])
+CHROMA_DIR = Path(environ.get("CHROMA_DIR") or BASE_DIR.parent.parent / "runtime" / "chroma")
 UPLOAD_DIR = Path(environ["UPLOAD_DIR"])
+MINERU_EXECUTABLE = environ.get("MINERU_EXECUTABLE", "").strip()
+# PyMilvus's legacy default connection reads this name on import and rejects
+# Windows database paths, even when MilvusClient receives an explicit URI.
+MILVUS_URI = environ.pop("MILVUS_URI", "").strip()
+MILVUS_TOKEN = environ.get("MILVUS_TOKEN", "").strip()
+MILVUS_COLLECTION = environ.get("MILVUS_COLLECTION", "docrag_cleaned_child_v1").strip()
 MONGODB_URI = environ.get("MONGODB_URI")
 MONGODB_DB_NAME = environ.get("MONGODB_DB_NAME")
 REWRITE_LLM_PROVIDER = (
@@ -51,7 +60,12 @@ ANSWER_LLM_BASE_URL = (
     environ.get("ANSWER_LLM_BASE_URL", "").strip().rstrip("/")
 )
 ANSWER_LLM_MODEL = environ.get("ANSWER_LLM_MODEL", "").strip()
-RETRIEVAL_MODE = environ.get("RETRIEVAL_MODE", "dense").strip().lower()
+ANALYSIS_LLM_PROVIDER = environ.get("ANALYSIS_LLM_PROVIDER", ANSWER_LLM_PROVIDER).strip().lower()
+ANALYSIS_LLM_API_KEY = environ.get("ANALYSIS_LLM_API_KEY", "").strip()
+ANALYSIS_LLM_BASE_URL = environ.get("ANALYSIS_LLM_BASE_URL", "").strip().rstrip("/")
+ANALYSIS_LLM_MODEL = environ.get("ANALYSIS_LLM_MODEL", "").strip()
+RETRIEVAL_MODE = environ.get("RETRIEVAL_MODE", "milvus").strip().lower()
+LEGACY_CHROMA_ENABLED = RETRIEVAL_MODE != "milvus"
 
 
 def _get_optional_float(name: str) -> float | None:
@@ -71,6 +85,10 @@ def _get_non_negative_int(name: str, default: int) -> int:
     if value < 0:
         raise ValueError(f"{name} 不能小于 0")
     return value
+
+
+MINERU_TIMEOUT_SECONDS = _get_positive_int("MINERU_TIMEOUT_SECONDS", 900)
+MILVUS_TIMEOUT_SECONDS = _get_positive_int("MILVUS_TIMEOUT_SECONDS", 30)
 
 
 def _get_optional_positive_int(name: str) -> int | None:
@@ -116,6 +134,8 @@ ANSWER_LLM_MAX_RETRIES = _get_non_negative_int(
     "ANSWER_LLM_MAX_RETRIES",
     1,
 )
+ANALYSIS_LLM_TIMEOUT_SECONDS = _get_positive_int("ANALYSIS_LLM_TIMEOUT_SECONDS", ANSWER_LLM_TIMEOUT_SECONDS)
+ANALYSIS_LLM_MAX_RETRIES = _get_non_negative_int("ANALYSIS_LLM_MAX_RETRIES", ANSWER_LLM_MAX_RETRIES)
 SUMMARY_SEED_K = _get_positive_int("SUMMARY_SEED_K", 5)
 SUMMARY_SUBQUERY_RETRIEVE_K = _get_positive_int(
     "SUMMARY_SUBQUERY_RETRIEVE_K",

@@ -22,7 +22,7 @@ def rerank_chunks(query: str, chunks: list[dict], top_k: int) -> list[dict]:
 
     pairs = []
     for chunk in chunks:
-        pairs.append([query,chunk["文本块"]])
+        pairs.append([query, chunk.get("rerank_text") or chunk["文本块"]])
         
     
     scores = reranker_model.predict(pairs)

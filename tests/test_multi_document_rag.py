@@ -281,7 +281,17 @@ async def test_create_conversation_rejects_ambiguous_scope(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_prepare_ask_context_uses_multi_document_search(monkeypatch):
+@pytest.mark.parametrize(
+    ("task_type", "query", "rewritten_query", "expected_queries"),
+    [
+        ("qa", "What is RAG?", "What is RAG?", ["What is RAG?"]),
+        ("qa", "它是什么？", "What is RAG?", ["What is RAG?"]),
+        ("term", "它是什么？", "What is RAG?", ["它是什么？", "What is RAG?"]),
+    ],
+)
+async def test_prepare_ask_context_uses_multi_document_search(
+    monkeypatch, task_type, query, rewritten_query, expected_queries,
+):
     source = {
         "文本块": "RAG retrieves evidence.",
         "距离": 0.2,
@@ -340,7 +350,7 @@ async def test_prepare_ask_context_uses_multi_document_search(monkeypatch):
     monkeypatch.setattr(
         chat_service,
         "rewrite_query",
-        Mock(return_value="What is RAG?"),
+        Mock(return_value=rewritten_query),
     )
     multi_search = Mock(return_value=[source])
     monkeypatch.setattr(
@@ -357,18 +367,21 @@ async def test_prepare_ask_context_uses_multi_document_search(monkeypatch):
     result = await chat_service.prepare_ask_context(
         "user-1",
         "conversation-1",
-        "What is RAG?",
+        query,
+        task_type=task_type,
     )
 
     assert result["kb_id"] == "kb-1"
     assert result["knowledge_base_name"] == "RAG Papers"
     assert result["document_ids"] == ["document-1", "document-2"]
+    assert result["query"] == query
+    assert result["retrieval_queries"] == expected_queries
     assert result["sources"][0]["元数据"]["filename"] == "lora.pdf"
     multi_search.assert_called_once_with(
         "user-1",
         ["document-1", "document-2"],
-        ["What is RAG?"],
-        3,
+        expected_queries,
+        5,
         {"document-1": None, "document-2": None},
     )
     legacy_document_lookup.assert_not_awaited()

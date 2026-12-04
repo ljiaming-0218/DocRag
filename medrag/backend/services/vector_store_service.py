@@ -1,14 +1,30 @@
 import logging
 from time import perf_counter
 
-import chromadb
-from chromadb.errors import InternalError, NotFoundError
+try:
+    import chromadb
+    from chromadb.errors import InternalError, NotFoundError
+except ModuleNotFoundError as error:
+    if error.name != "chromadb":
+        raise
+    chromadb = None
+
+    class LegacyChromaError(Exception):
+        pass
+
+    InternalError = NotFoundError = LegacyChromaError
 
 from config import CHROMA_DIR, VECTOR_WRITE_BATCH_SIZE
 
 
 logger = logging.getLogger(__name__)
 COLLECTION_NAME = "medical_chunks"
+
+
+def _chroma_client():
+    if chromadb is None:
+        raise RuntimeError("旧索引兼容模式需要安装 requirements-chroma.txt")
+    return chromadb.PersistentClient(path=str(CHROMA_DIR))
 
 
 def _empty_query_result() -> dict:
@@ -137,7 +153,7 @@ def has_chunks(
     if not document_id:
         raise ValueError("document_id 不能为空")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     try:
         collection = client.get_collection(name=COLLECTION_NAME)
     except NotFoundError:
@@ -181,7 +197,7 @@ def save_chunks(
             raise ValueError("所有块必须具有相同的 index_generation_id")
 
             
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     try:
         collection = client.get_or_create_collection(name=COLLECTION_NAME)
     except InternalError as exc:
@@ -261,7 +277,7 @@ def query_chunks(
     if n_results <= 0:
         raise ValueError("n_results 必须大于 0")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
 
 
     try:
@@ -303,7 +319,7 @@ def query_chunks_by_documents(
 
     normalized_document_ids = _normalize_document_ids(document_ids)
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     try:
         collection = client.get_collection(name=COLLECTION_NAME)
     except NotFoundError:
@@ -336,7 +352,7 @@ def get_chunks_by_documents(
         raise ValueError("user_id cannot be empty")
     normalized_document_ids = _normalize_document_ids(document_ids)
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     try:
         collection = client.get_collection(name=COLLECTION_NAME)
     except NotFoundError:
@@ -421,7 +437,7 @@ def delete_index_generation(
     if not index_generation_id:
         raise ValueError("index_generation_id 不能为空")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     try:
         collection = client.get_collection(name=COLLECTION_NAME)
     except NotFoundError:
@@ -457,7 +473,7 @@ def verify_index_generation(
     if not expected_ids or len(expected_ids) != len(chunks):
         raise RuntimeError("Index generation has no valid unique chunk IDs")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = _chroma_client()
     collection = client.get_collection(name=COLLECTION_NAME)
     result = collection.get(
         where=_build_document_scope_filter(

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from config import LEGACY_CHROMA_ENABLED
 from uuid import uuid4
 
 from pymongo.errors import DuplicateKeyError
@@ -7,7 +8,9 @@ from services.document_service import (
     ensure_document_ready,
     get_existing_document_for_user,
 )
+from services.pdf_review_index_service import detach_index_from_knowledge_base
 from services.user_service import get_existing_user
+from services.review_retrieval_service import find_review_documents
 from stores.knowledge_base_store import (
     delete_knowledge_base,
     delete_knowledge_base_document,
@@ -186,8 +189,8 @@ async def list_knowledge_base_documents(
     if limit < 1 or limit > 100:
         raise ValueError("limit must be between 1 and 100")
 
-    items = await find_documents_in_knowledge_base(user_id, kb_id, limit)
-    return [
+    items = await find_documents_in_knowledge_base(user_id, kb_id, limit) if LEGACY_CHROMA_ENABLED else []
+    legacy = [
         {
             "document_id": item["document"]["_id"],
             "user_id": item["document"]["user_id"],
@@ -199,6 +202,13 @@ async def list_knowledge_base_documents(
         }
         for item in items
     ]
+    indexed = await find_review_documents(user_id, kb_id=kb_id, limit=limit)
+    cleaned = [{
+        "document_id": row["_id"], "user_id": user_id, "kb_id": kb_id, "filename": row["filename"],
+        "document_hash": row["document_hash"], "language": "unknown",
+        "added_at": row["indexed_at"], "index_backend": "milvus",
+    } for row in indexed]
+    return sorted(legacy + cleaned, key=lambda row: row["added_at"], reverse=True)[:limit]
 
 
 async def resolve_knowledge_base_scope(
@@ -207,12 +217,14 @@ async def resolve_knowledge_base_scope(
     selected_document_ids: list[str] | None = None,
 ) -> dict:
     knowledge_base = await get_knowledge_base_for_user(user_id, kb_id)
-    records = await find_knowledge_base_document_records(user_id, kb_id)
+    records = await find_knowledge_base_document_records(user_id, kb_id) if LEGACY_CHROMA_ENABLED else []
 
     documents_by_id = {
         item["document"]["_id"]: item["document"]
         for item in records
     }
+    indexed = await find_review_documents(user_id, kb_id=kb_id, limit=None)
+    documents_by_id.update({row["_id"]: row for row in indexed})
     if not documents_by_id:
         raise ValueError("knowledge base has no documents")
 
@@ -261,6 +273,10 @@ async def resolve_knowledge_base_scope(
             )
             for document in selected_documents
         },
+        "review_index_generations": {
+            document["_id"]: document["review_index"]["generation_id"]
+            for document in selected_documents if document.get("review_index")
+        },
         "language": language,
     }
 
@@ -272,15 +288,10 @@ async def remove_document_from_knowledge_base(
 ) -> dict:
     await get_knowledge_base_for_user(user_id, kb_id)
     document_id = _clean_required(document_id, "document_id")
-    await get_existing_document_for_user(user_id, document_id)
-
-    deleted = await delete_knowledge_base_document(
-        user_id,
-        kb_id,
-        document_id,
-    )
-    if not deleted:
-        raise LookupError("document is not linked to this knowledge base")
+    if not await detach_index_from_knowledge_base(user_id, kb_id, document_id):
+        await get_existing_document_for_user(user_id, document_id)
+        if not await delete_knowledge_base_document(user_id, kb_id, document_id):
+            raise LookupError("document is not linked to this knowledge base")
 
     await touch_knowledge_base(
         kb_id,

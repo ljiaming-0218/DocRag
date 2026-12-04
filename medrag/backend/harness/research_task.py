@@ -50,6 +50,8 @@ class ResearchTask:
     # Missing fields in older persisted tasks retain their original limits.
     wall_time_seconds: float = 180
     model_call_seconds: float = 45
+    research_session_id: str | None = None
+    research_session_title: str | None = None
 
 
 def inherit_research_context(task: ResearchTask, parent: ResearchTask) -> None:
@@ -59,6 +61,8 @@ def inherit_research_context(task: ResearchTask, parent: ResearchTask) -> None:
     if set(task.document_ids) != set(parent.document_ids) or task.index_generations != parent.index_generations:
         raise ResearchIndexUnavailableError("follow-up document scope or index generation changed")
     task.parent_task_id = parent.task_id
+    task.research_session_id = parent.research_session_id or parent.task_id
+    task.research_session_title = parent.research_session_title or parent.query
     report = parent.report or {}
     task.followup_context = {
         "root_question": (parent.followup_context or {}).get("root_question", parent.query),
@@ -83,6 +87,10 @@ def inherit_research_context(task: ResearchTask, parent: ResearchTask) -> None:
     task.inherited_evidence_ids = list(task.evidence)
 
 
+def research_generations(scope: dict) -> dict:
+    return {**scope["index_generations"], **scope.get("review_index_generations", {})}
+
+
 async def create_research_task(
     owner_id: str,
     kb_id: str,
@@ -96,13 +104,14 @@ async def create_research_task(
     scope = await resolve_knowledge_base_scope(
         owner_id, kb_id, selected_document_ids
     )
-    generations = scope["index_generations"]
+    generations = research_generations(scope)
     if any(not generations.get(document_id) for document_id in scope["document_ids"]):
         raise ResearchIndexUnavailableError(
             "research requires an explicit index generation for every document"
         )
+    task_id = str(uuid4())
     return ResearchTask(
-        task_id=str(uuid4()),
+        task_id=task_id,
         owner_id=owner_id,
         kb_id=scope["kb_id"],
         document_ids=tuple(scope["document_ids"]),
@@ -112,6 +121,8 @@ async def create_research_task(
         },
         created_at=datetime.now(timezone.utc),
         query=query,
+        research_session_id=task_id,
+        research_session_title=query,
         wall_time_seconds=DEFAULT_RESEARCH_WALL_SECONDS,
         model_call_seconds=DEFAULT_RESEARCH_MODEL_CALL_SECONDS,
         document_filenames={

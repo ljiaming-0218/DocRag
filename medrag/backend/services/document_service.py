@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 from pymongo.errors import DuplicateKeyError
+from config import LEGACY_CHROMA_ENABLED
 
 from services.user_service import get_existing_user
+from services.review_retrieval_service import find_review_documents
 from stores.document_store import (
     compare_and_set_document_index_generation,
     find_document_by_user_and_hash,
@@ -211,6 +213,22 @@ async def get_existing_document_for_user(user_id, document_id) -> dict:
         raise ValueError("文档不存在或不属于当前用户")
     return document
 
+
+async def get_searchable_document_for_user(user_id, document_id) -> dict:
+    if not LEGACY_CHROMA_ENABLED:
+        indexed = await find_review_documents(user_id.strip(), document_id=document_id.strip(), limit=1)
+        if indexed:
+            return indexed[0]
+        raise ValueError("文档没有可用的 Milvus 索引或不属于当前用户")
+    try:
+        return await get_existing_document_for_user(user_id, document_id)
+    except ValueError:
+        if user_id.strip() and document_id.strip():
+            indexed = await find_review_documents(user_id.strip(), document_id=document_id.strip(), limit=1)
+            if indexed:
+                return indexed[0]
+        raise
+
 async def set_document_language(
     user_id: str,
     document_id: str,
@@ -339,9 +357,9 @@ async def list_user_documents(
     await get_existing_user(user_id)
 
 
-    documents = await find_documents_by_user(user_id, limit)
+    documents = await find_documents_by_user(user_id, limit) if LEGACY_CHROMA_ENABLED else []
 
-    return [
+    legacy = [
         {
             "document_id": document["_id"],
             "user_id": document["user_id"],
@@ -368,3 +386,11 @@ async def list_user_documents(
         }
         for document in documents
     ]
+    indexed = await find_review_documents(user_id, limit=limit)
+    cleaned = [{
+        "document_id": row["_id"], "user_id": user_id, "filename": row["filename"],
+        "document_hash": row["document_hash"], "language": "unknown",
+        "created_at": row["indexed_at"], "updated_at": row["indexed_at"],
+        "processing_status": "completed", "processing_stage": "completed", "index_backend": "milvus",
+    } for row in indexed]
+    return sorted(legacy + cleaned, key=lambda row: row["updated_at"], reverse=True)[:limit]

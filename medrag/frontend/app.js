@@ -1,6 +1,4 @@
 const USER_STORAGE_KEY = "docrag.currentUser";
-const INGESTION_STORAGE_PREFIX = "docrag.ingestionJobs.";
-const INGESTION_POLL_INTERVAL_MS = 2000;
 
 let currentUser = null;
 let currentDocumentId = "";
@@ -13,8 +11,6 @@ let selectedKnowledgeBaseDocumentIds = new Set();
 let conversations = [];
 let answeringConversationId = null;
 const deletingConversations = new Set();
-const uploadJobs = new Map();
-let uploadResults = [];
 
 function $(id) {
   return document.getElementById(id);
@@ -168,7 +164,6 @@ async function completeAuthentication(authResult) {
   await loadDocuments();
   await loadConversations();
   ResearchUI.loadHistory();
-  resumePendingJobs();
 }
 
 function readCredentials() {
@@ -235,9 +230,6 @@ async function handleRegister() {
 
 function resetUserWorkspace() {
   ResearchUI.reset();
-  for (const job of uploadJobs.values()) clearTimeout(job.timer);
-  uploadJobs.clear();
-  uploadResults = [];
   currentDocumentId = "";
   currentKnowledgeBaseId = "";
   currentConversationId = "";
@@ -248,26 +240,18 @@ function resetUserWorkspace() {
   conversations = [];
 
   $("pdfFile").value = "";
-  $("uploadKnowledgeBaseSelect").value = "";
   $("answerConversationId").value = "";
   $("searchDocumentId").value = "";
   $("answerQuery").value = "";
   $("searchQuery").value = "";
   $("answerResult").innerHTML = "";
-  $("indexResult").innerHTML = "";
   $("searchResult").innerHTML = "";
   $("documentList").innerHTML = "";
   $("knowledgeBaseList").innerHTML = "";
   $("knowledgeBaseDocumentList").innerHTML = "";
   $("conversationList").innerHTML = "";
-  $("uploadProgress").classList.add("hidden");
-  $("uploadPanel").open = false;
-  $("uploadProgressText").textContent = "准备上传";
-  $("uploadProgressCount").textContent = "0 / 0";
-  $("uploadProgressBar").style.width = "0%";
 
   [
-    "indexStatus",
     "searchStatus",
     "answerStatus",
     "documentStatus",
@@ -276,7 +260,6 @@ function resetUserWorkspace() {
     "knowledgeBaseDocumentStatus",
   ].forEach(clearStatus);
 
-  renderSelectedPdfFiles();
   $("newDocumentConversationButton").classList.add("hidden");
   $("newKnowledgeBaseConversationButton").classList.add("hidden");
   $("emptyState").classList.remove("hidden");
@@ -303,11 +286,9 @@ async function loadKnowledgeBases() {
     const data = await parseResponse(response);
     knowledgeBases = Array.isArray(data) ? data : [];
     renderKnowledgeBaseList();
-    renderKnowledgeBaseOptions();
   } catch (error) {
     knowledgeBases = [];
     renderKnowledgeBaseList();
-    renderKnowledgeBaseOptions();
     setStatus("knowledgeBaseStatus", error.message, "error");
   }
 }
@@ -336,22 +317,6 @@ function renderKnowledgeBaseList() {
       `;
     })
     .join("");
-}
-
-function renderKnowledgeBaseOptions() {
-  const select = $("uploadKnowledgeBaseSelect");
-  const previousValue = select.value || currentKnowledgeBaseId;
-  select.innerHTML = [
-    '<option value="">仅保存为个人文档</option>',
-    ...knowledgeBases.map(
-      (knowledgeBase) =>
-        `<option value="${escapeHtml(knowledgeBase.kb_id)}">${escapeHtml(knowledgeBase.name)}</option>`
-    ),
-  ].join("");
-
-  if (knowledgeBases.some((item) => item.kb_id === previousValue)) {
-    select.value = previousValue;
-  }
 }
 
 async function handleCreateKnowledgeBase() {
@@ -399,7 +364,6 @@ async function selectKnowledgeBase(kbId) {
   currentDocumentId = "";
   currentConversationId = "";
   selectedKnowledgeBaseDocumentIds = new Set();
-  $("uploadKnowledgeBaseSelect").value = kbId;
   $("searchDocumentId").value = "";
   $("answerConversationId").value = "";
   $("answerResult").innerHTML = "";
@@ -468,33 +432,56 @@ function renderKnowledgeBaseDocuments() {
         ? " checked"
         : "";
       return `
-        <label class="knowledge-base-document-item">
-          <input
-            type="checkbox"
-            data-kb-document-id="${escapeHtml(document.document_id)}"
-            ${checked}
-          />
-          <span>
-            <strong>${escapeHtml(document.filename || "未命名文档")}</strong>
-            <small>${escapeHtml(document.language || "unknown")}</small>
-          </span>
-        </label>
+        <div class="knowledge-base-document-item">
+          <label>
+            <input
+              type="checkbox"
+              data-kb-document-id="${escapeHtml(document.document_id)}"
+              ${checked}
+            />
+            <span>
+              <strong>${escapeHtml(document.filename || "未命名文档")}</strong>
+              <small>${escapeHtml(document.language || "unknown")}</small>
+            </span>
+          </label>
+          <button type="button" class="knowledge-base-document-remove"
+            data-remove-kb-document="${escapeHtml(document.document_id)}"
+            aria-label="从知识库移除 ${escapeHtml(document.filename || "未命名文档")}">移除</button>
+        </div>
       `;
     })
     .join("");
 }
 
-async function linkDocumentToKnowledgeBase(kbId, documentId) {
+async function removeKnowledgeBaseDocument(button) {
+  const kbId = currentKnowledgeBaseId;
+  const documentId = button.dataset.removeKbDocument;
+  const document = knowledgeBaseDocuments.find((item) => item.document_id === documentId);
+  if (!kbId || !document || button.disabled) return;
+  if (!window.confirm(`从当前知识库移除「${document.filename || "未命名文档"}」？原 PDF 会保留。`)) return;
+
   const user = requireUser();
-  const response = await authorizedFetch(
-    `${getApiBase()}/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: user.user_id }),
+  button.disabled = true;
+  clearStatus("knowledgeBaseDocumentStatus");
+  try {
+    const url = buildUrl(
+      `/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}`,
+      { user_id: user.user_id }
+    );
+    const response = await authorizedFetch(url, { method: "DELETE" });
+    await parseResponse(response);
+    if (kbId !== currentKnowledgeBaseId) return;
+    knowledgeBaseDocuments = knowledgeBaseDocuments.filter((item) => item.document_id !== documentId);
+    selectedKnowledgeBaseDocumentIds.delete(documentId);
+    renderKnowledgeBaseDocuments();
+    setStatus("knowledgeBaseDocumentStatus", "已从当前知识库移除。", "success");
+  } catch (error) {
+    if (kbId === currentKnowledgeBaseId) {
+      setStatus("knowledgeBaseDocumentStatus", error.message, "error");
     }
-  );
-  return parseResponse(response);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function loadDocuments() {
@@ -559,7 +546,6 @@ async function selectDocument(documentId) {
   currentConversationId = "";
   knowledgeBaseDocuments = [];
   selectedKnowledgeBaseDocumentIds = new Set();
-  $("uploadKnowledgeBaseSelect").value = "";
   $("searchDocumentId").value = documentId;
   $("answerConversationId").value = "";
   $("answerResult").innerHTML = "";
@@ -709,7 +695,6 @@ async function selectConversation(conversationId) {
   $("answerConversationId").value = currentConversationId;
   $("searchDocumentId").value = currentDocumentId;
   if (currentKnowledgeBaseId) {
-    $("uploadKnowledgeBaseSelect").value = currentKnowledgeBaseId;
     await loadKnowledgeBaseDocuments(currentKnowledgeBaseId);
   } else {
     knowledgeBaseDocuments = [];
@@ -802,19 +787,15 @@ async function startBlankConversation() {
   selectedKnowledgeBaseDocumentIds = new Set();
 
   $("pdfFile").value = "";
-  renderSelectedPdfFiles();
-  $("uploadKnowledgeBaseSelect").value = "";
   $("searchDocumentId").value = "";
   $("answerConversationId").value = "";
   $("answerResult").innerHTML = "";
-  $("indexResult").innerHTML = "";
   $("searchResult").innerHTML = "";
   $("answerQuery").value = "";
   $("searchQuery").value = "";
   $("answerUserType").value =
     currentUser?.default_user_type || "general";
 
-  clearStatus("indexStatus");
   clearStatus("searchStatus");
   clearStatus("answerStatus");
   $("newDocumentConversationButton").classList.add("hidden");
@@ -980,355 +961,6 @@ function renderSearchResults(targetId, chunks) {
     .join("");
 }
 
-function formatFileSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
-  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function renderSelectedPdfFiles() {
-  const files = Array.from($("pdfFile").files || []);
-  const target = $("selectedFileList");
-  const button = $("indexButton");
-
-  button.textContent = files.length > 1
-    ? `建立 ${files.length} 个 PDF 索引`
-    : "建立 PDF 索引";
-
-  if (!files.length) {
-    target.innerHTML = '<span class="empty-list">尚未选择文件</span>';
-    return;
-  }
-
-  target.innerHTML = files
-    .map(
-      (file) => `
-        <div class="selected-file-item">
-          <span title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
-          <small>${escapeHtml(formatFileSize(file.size))}</small>
-        </div>
-      `
-    )
-    .join("");
-}
-
-function updateUploadProgress(completed, total, filename = "") {
-  const percent = total ? Math.round((completed / total) * 100) : 0;
-  $("uploadProgress").classList.remove("hidden");
-  $("uploadProgressText").textContent = filename
-    ? `正在处理：${filename}`
-    : "批量索引完成";
-  $("uploadProgressCount").textContent = `${completed} / ${total}`;
-  $("uploadProgressBar").style.width = `${percent}%`;
-}
-
-
-async function requestPdfIndex(userId, file, chunkSize, chunkOverlap) {
-  const formData = new FormData();
-  formData.append("file", file);
-  const url = buildUrl("/pdf/index", {
-    user_id: userId,
-    chunk_size: chunkSize,
-    chunk_overlap: chunkOverlap,
-  });
-  const response = await authorizedFetch(url, {
-    method: "POST",
-    body: formData,
-  });
-  return { statusCode: response.status, data: await parseResponse(response) };
-}
-
-const INGESTION_STAGE_LABELS = {
-  queued: "等待处理",
-  extracting: "正在解析文档",
-  chunking: "正在切分文档",
-  embedding: "正在生成向量",
-  indexing: "正在建立索引",
-  validating: "正在验证索引",
-  completed: "文档处理完成",
-  failed: "文档处理失败",
-};
-
-function ingestionStorageKey(userId) {
-  return `${INGESTION_STORAGE_PREFIX}${userId}`;
-}
-
-function persistPendingJobs() {
-  if (!currentUser?.user_id) return;
-  const pending = [...uploadJobs.values()]
-    .filter((job) => !["completed", "failed"].includes(job.status))
-    .map(({ jobId, documentId, filename, kbId, status, stage, progress, autoOpen }) => ({
-      jobId, documentId, filename, kbId, status, stage, progress, autoOpen,
-    }));
-  const key = ingestionStorageKey(currentUser.user_id);
-  if (pending.length) localStorage.setItem(key, JSON.stringify(pending));
-  else localStorage.removeItem(key);
-}
-
-function renderIngestionStatus() {
-  const entries = [...uploadResults, ...uploadJobs.values()];
-  $("indexResult").innerHTML = entries.length ? `
-    <div class="batch-result-list">
-      ${entries.map((entry) => {
-        const stageText = entry.status === "unavailable"
-          ? "任务状态暂时无法获取，请稍后重试"
-          : entry.status === "upload_error"
-            ? "上传失败"
-            : INGESTION_STAGE_LABELS[entry.status === "failed" ? "failed" : entry.stage]
-              || "等待处理";
-        const progress = entry.progress != null && Number.isFinite(Number(entry.progress))
-          ? Math.max(0, Math.min(100, Number(entry.progress)))
-          : null;
-        const finished = ["completed", "failed", "upload_error"].includes(entry.status);
-        return `
-          <div class="batch-result-item ${entry.status === "failed" || entry.status === "upload_error" ? "error" : finished ? "success" : ""}">
-            <strong title="${escapeHtml(entry.filename)}">${escapeHtml(entry.filename)}</strong>
-            <span>${escapeHtml(stageText)}</span>
-            ${progress === null || entry.status === "upload_error" ? "" : `
-              <div class="ingestion-track" role="progressbar" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
-                <span style="width: ${progress}%"></span>
-              </div>
-              <small>${progress}%</small>
-            `}
-            ${entry.error ? `<small>${escapeHtml(entry.error)}</small>` : ""}
-            ${entry.status === "failed" ? `<button type="button" data-retry-job-id="${escapeHtml(entry.jobId)}">重新处理</button>` : ""}
-            ${entry.status === "unavailable" ? `<button type="button" data-refresh-job-id="${escapeHtml(entry.jobId)}">重新查询</button>` : ""}
-          </div>`;
-      }).join("")}
-    </div>` : "";
-}
-
-function scheduleJobPoll(job) {
-  clearTimeout(job.timer);
-  if (["completed", "failed", "unavailable"].includes(job.status)) return;
-  job.timer = setTimeout(() => pollUploadJob(job), INGESTION_POLL_INTERVAL_MS);
-}
-
-async function finishUploadJob(job) {
-  if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-  await loadDocuments();
-  if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-  if (job.kbId) {
-    try {
-      await linkDocumentToKnowledgeBase(job.kbId, job.documentId);
-      if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-      if (currentKnowledgeBaseId === job.kbId) {
-        await loadKnowledgeBaseDocuments(job.kbId);
-      }
-    } catch (error) {
-      job.error = `文档已可用，但加入知识库失败：${error.message}`;
-    }
-  }
-  if (job.autoOpen && !currentConversationId && !currentDocumentId
-      && (!currentKnowledgeBaseId || currentKnowledgeBaseId === job.kbId)
-      && (!job.kbId || !job.error)) {
-    try {
-      if (job.kbId) await selectKnowledgeBase(job.kbId);
-      else await selectDocument(job.documentId);
-      if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-      const scope = job.kbId
-        ? { kb_id: job.kbId }
-        : { document_id: job.documentId };
-      const title = job.kbId
-        ? getKnowledgeBaseName(job.kbId)
-        : job.filename.replace(/\.pdf$/i, "");
-      const conversation = await createConversation(job.userId, scope, title);
-      if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-      currentConversationId = conversation.conversation_id;
-      $("answerConversationId").value = currentConversationId;
-      updateContextText(conversation);
-      await loadConversations();
-    } catch (error) {
-      job.error = `文档已可用，但创建会话失败：${error.message}`;
-    }
-  }
-  renderIngestionStatus();
-}
-
-async function pollUploadJob(job) {
-  if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-  clearTimeout(job.timer);
-  job.timer = null;
-  try {
-    const response = await authorizedFetch(
-      `${getApiBase()}/ingestion-jobs/${encodeURIComponent(job.jobId)}`
-    );
-    const data = await parseResponse(response);
-    if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-    job.status = data.status;
-    job.stage = data.stage;
-    job.progress = data.progress;
-    job.error = data.status === "failed" ? data.error_message || data.error_code || "处理失败" : "";
-    job.queryFailures = 0;
-    persistPendingJobs();
-    renderIngestionStatus();
-    if (data.status === "completed") {
-      await finishUploadJob(job);
-    } else if (data.status !== "failed") {
-      scheduleJobPoll(job);
-    }
-  } catch (error) {
-    if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-    job.queryFailures = (job.queryFailures || 0) + 1;
-    if (job.queryFailures >= 3) {
-      job.status = "unavailable";
-      job.error = "任务状态暂时无法获取，请稍后重试。";
-    } else {
-      scheduleJobPoll(job);
-    }
-    persistPendingJobs();
-    renderIngestionStatus();
-  }
-}
-
-async function retryUploadJob(job) {
-  if (!job || uploadJobs.get(job.jobId) !== job
-      || currentUser?.user_id !== job.userId) return;
-  try {
-    const response = await authorizedFetch(
-      `${getApiBase()}/ingestion-jobs/${encodeURIComponent(job.jobId)}/retry`,
-      { method: "POST" }
-    );
-    const data = await parseResponse(response);
-    if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-    job.status = data.status;
-    job.stage = data.stage;
-    job.progress = data.progress;
-    job.error = "";
-    job.queryFailures = 0;
-    persistPendingJobs();
-    renderIngestionStatus();
-    pollUploadJob(job);
-  } catch (error) {
-    if (uploadJobs.get(job.jobId) !== job || currentUser?.user_id !== job.userId) return;
-    job.error = `重试请求失败：${error.message}`;
-    renderIngestionStatus();
-  }
-}
-
-function resumePendingJobs() {
-  if (!currentUser?.user_id) return;
-  let saved;
-  try {
-    saved = JSON.parse(localStorage.getItem(ingestionStorageKey(currentUser.user_id)) || "[]");
-  } catch {
-    saved = [];
-  }
-  if (!Array.isArray(saved)) saved = [];
-  for (const item of saved) {
-    if (!item?.jobId || !item.documentId || uploadJobs.has(item.jobId)) continue;
-    const job = { ...item, userId: currentUser.user_id, timer: null, queryFailures: 0, error: "" };
-    uploadJobs.set(job.jobId, job);
-    pollUploadJob(job);
-  }
-  if (uploadJobs.size) $("uploadPanel").open = true;
-  persistPendingJobs();
-  renderIngestionStatus();
-}
-
-
-async function indexPdf() {
-  const user = requireUser();
-  const fileInput = $("pdfFile");
-  const files = Array.from(fileInput.files || []);
-  const chunkSize = $("chunkSize").value;
-  const chunkOverlap = $("chunkOverlap").value;
-  const targetKnowledgeBaseId = $("uploadKnowledgeBaseSelect").value;
-  const button = $("indexButton");
-
-  if (!files.length) {
-    setStatus("indexStatus", "请至少选择一个 PDF 文件。", "error");
-    return;
-  }
-  const invalidFile = files.find((file) => !file.name.toLowerCase().endsWith(".pdf"));
-  if (invalidFile) {
-    setStatus("indexStatus", `${invalidFile.name} 不是 PDF 文件。`, "error");
-    return;
-  }
-
-  clearStatus("indexStatus");
-  uploadResults = [];
-  renderIngestionStatus();
-  button.disabled = true;
-  fileInput.disabled = true;
-  $("uploadKnowledgeBaseSelect").disabled = true;
-  $("chunkSize").disabled = true;
-  $("chunkOverlap").disabled = true;
-  updateUploadProgress(0, files.length, files[0].name);
-
-  let submitted = 0;
-  try {
-    for (const [index, file] of files.entries()) {
-      button.textContent = `正在提交 ${index + 1} / ${files.length}`;
-      try {
-        const { statusCode, data } = await requestPdfIndex(
-          user.user_id, file, chunkSize, chunkOverlap
-        );
-        if (currentUser?.user_id !== user.user_id) return;
-        if (statusCode === 200) {
-          uploadResults.push({
-            filename: file.name, status: "completed", stage: "completed",
-            progress: 100, error: "",
-          });
-          await loadDocuments();
-          if (currentUser?.user_id !== user.user_id) return;
-          if (targetKnowledgeBaseId) {
-            try {
-              await linkDocumentToKnowledgeBase(targetKnowledgeBaseId, data.document_id);
-              if (currentUser?.user_id !== user.user_id) return;
-              if (currentKnowledgeBaseId === targetKnowledgeBaseId) {
-                await loadKnowledgeBaseDocuments(targetKnowledgeBaseId);
-              }
-            } catch (error) {
-              uploadResults.at(-1).error = `文档已可用，但加入知识库失败：${error.message}`;
-            }
-          }
-        } else if (statusCode === 202 && data.job_id && data.document_id) {
-          const existing = uploadJobs.get(data.job_id);
-          if (!existing) {
-            const job = {
-              jobId: data.job_id, documentId: data.document_id,
-              userId: user.user_id, filename: file.name,
-              kbId: targetKnowledgeBaseId, status: data.status,
-              stage: data.stage, progress: 0, error: "",
-              autoOpen: files.length === 1,
-              queryFailures: 0, timer: null,
-            };
-            uploadJobs.set(job.jobId, job);
-            persistPendingJobs();
-            pollUploadJob(job);
-          }
-        } else {
-          throw new Error("上传接口返回了无法识别的任务状态");
-        }
-        submitted += 1;
-      } catch (error) {
-        if (currentUser?.user_id !== user.user_id) return;
-        uploadResults.push({
-          filename: file.name, status: "upload_error", error: error.message,
-        });
-      }
-      renderIngestionStatus();
-      updateUploadProgress(index + 1, files.length, file.name);
-    }
-  } finally {
-    if (currentUser?.user_id === user.user_id) {
-      button.disabled = false;
-      fileInput.disabled = false;
-      $("uploadKnowledgeBaseSelect").disabled = false;
-      $("chunkSize").disabled = false;
-      $("chunkOverlap").disabled = false;
-      renderSelectedPdfFiles();
-      $("uploadProgressText").textContent = "上传提交完成，文档在后台处理中";
-      setStatus(
-        "indexStatus",
-        `已提交 ${submitted} / ${files.length} 份文档；请在下方查看各自处理状态。`,
-        submitted === files.length ? "success" : "info"
-      );
-    }
-  }
-}
-
 async function searchChunks() {
   const user = requireUser();
   const documentId = $("searchDocumentId").value.trim();
@@ -1487,32 +1119,12 @@ function bindEvents() {
   $("logoutButton").addEventListener("click", logout);
   $("newConversationButton").addEventListener("click", startBlankConversation);
   $("openUploadButton").addEventListener("click", () => {
-    const panel = $("uploadPanel");
-    panel.open = true;
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    $("openPdfReviews").click();
   });
   $("createKnowledgeBaseButton").addEventListener(
     "click",
     handleCreateKnowledgeBase
   );
-  $("indexButton").addEventListener("click", indexPdf);
-  $("indexResult").addEventListener("click", (event) => {
-    const retry = event.target.closest("[data-retry-job-id]");
-    if (retry) {
-      retryUploadJob(uploadJobs.get(retry.dataset.retryJobId));
-      return;
-    }
-    const refresh = event.target.closest("[data-refresh-job-id]");
-    if (refresh) {
-      const job = uploadJobs.get(refresh.dataset.refreshJobId);
-      if (!job) return;
-      job.status = "queued";
-      job.error = "";
-      job.queryFailures = 0;
-      pollUploadJob(job);
-    }
-  });
-  $("pdfFile").addEventListener("change", renderSelectedPdfFiles);
   $("searchButton").addEventListener("click", searchChunks);
   $("answerButton").addEventListener("click", answerQuestion);
   $("newDocumentConversationButton").addEventListener("click",startNewConversation);
@@ -1524,6 +1136,10 @@ function bindEvents() {
     const item = event.target.closest("[data-kb-id]");
     if (!item) return;
     selectKnowledgeBase(item.dataset.kbId);
+  });
+  $("knowledgeBaseDocumentList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-kb-document]");
+    if (button) void removeKnowledgeBaseDocument(button);
   });
   $("knowledgeBaseDocumentList").addEventListener("change", (event) => {
     const input = event.target.closest("[data-kb-document-id]");
@@ -1578,7 +1194,6 @@ async function initApp() {
     await loadDocuments();
     await loadConversations();
     ResearchUI.loadHistory();
-    resumePendingJobs();
   } catch {
     logout();
   }
@@ -1586,7 +1201,6 @@ async function initApp() {
 
 window.addEventListener("beforeunload", () => {
   ResearchUI.stopPolling();
-  for (const job of uploadJobs.values()) clearTimeout(job.timer);
 });
 
 initApp();

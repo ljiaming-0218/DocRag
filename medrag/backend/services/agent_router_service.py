@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from pathlib import Path
 
 from services.llm_service import generate_answer
@@ -73,6 +74,19 @@ def is_collective_document_question(query: str) -> bool:
     )
 
 
+def requests_document_by_document_evidence(query: str) -> bool:
+    separate_results = re.search(
+        r"比较|对比|分别|逐篇|各自|各(?:有|为|给|报|列|举|是多少|用了)|每篇",
+        query,
+    )
+    multiple_documents = re.search(
+        r"每篇|多篇|(?:两|[二三四五六七八九十\d]+)\s*(?:篇|项|个|份)\s*"
+        r"(?:不同)?(?:论文|文献|文档|资料|研究|试验)",
+        query,
+    )
+    return bool(separate_results and multiple_documents)
+
+
 def route_task_by_rules(query: str) -> dict[str, str]:
     """Provide a deterministic fallback when the LLM router is unavailable."""
     normalized_query = query.strip().lower()
@@ -114,6 +128,8 @@ def route_task_by_rules(query: str) -> dict[str, str]:
         ]
     ):
         task_type = "summary"
+    elif requests_document_by_document_evidence(normalized_query):
+        task_type = "comparison"
     else:
         task_type = "qa"
 
@@ -160,7 +176,11 @@ def route_task(query: str) -> dict[str, str]:
         raise ValueError("query 不能为空")
 
     fallback_route = route_task_by_rules(query)
-    if is_collective_document_question(query):
+    if fallback_route["task_type"] == "comparison" and (
+        is_collective_document_question(query)
+        or requests_document_by_document_evidence(query)
+    ):
+        logger.info("task_route_completed strategy=rules task_type=comparison scope=focused")
         return fallback_route
     prompt = load_router_prompt_template().format(query=query)
     try:

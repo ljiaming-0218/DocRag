@@ -3,6 +3,8 @@ from unittest.mock import Mock
 import pytest
 
 from services import search_service as service
+from services import review_retrieval_service as review
+from services import comparison_query_service as comparison
 
 
 def make_candidate(
@@ -22,6 +24,102 @@ def make_candidate(
             "chunk_index": chunk_index,
         },
     }
+
+
+def test_comparison_query_plan_accepts_only_supplied_document_numbers(monkeypatch):
+    model = Mock(return_value='{"1":"trial A endpoint at 12 months","2":42,"3":"unknown doc"}')
+    monkeypatch.setattr(comparison, "generate_answer", model)
+    docs = [
+        {"document_id": "left", "filename": "a.pdf", "opening": "Trial A"},
+        {"document_id": "right", "filename": "b.pdf", "opening": "Trial B"},
+    ]
+
+    assert comparison.plan_comparison_queries("Compare 12-month endpoints", docs) == {
+        "left": "trial A endpoint at 12 months"
+    }
+    assert model.call_args.kwargs["operation"] == "comparison_query"
+    model.return_value = "not JSON"
+    assert comparison.plan_comparison_queries("Compare 12-month endpoints", docs) == {}
+
+
+def test_comparison_retrieval_targets_each_document_and_traces_fallback(monkeypatch):
+    original = "分别给出两篇论文的十二个月结果"
+    focused = "trial A adjusted HbA1c treatment effect at 12 months"
+    overview = Mock(return_value=[make_candidate("Trial A abstract", document_id="left")])
+    planner = Mock(return_value={"left": focused})
+    retrieve = Mock(side_effect=lambda user, doc, query, k, generation: [
+        make_candidate(f"{doc} methods", document_id=doc, chunk_index=1),
+        make_candidate(f"{doc} outcome", document_id=doc, chunk_index=2),
+    ])
+    rerank = Mock(side_effect=lambda query, rows, k: list(reversed(rows))[:k])
+    monkeypatch.setattr(service, "overview_candidates", overview)
+    monkeypatch.setattr(service, "plan_comparison_queries", planner)
+    monkeypatch.setattr(service, "retrieve_candidate_chunks", retrieve)
+    monkeypatch.setattr(service, "rerank_chunks", rerank)
+    monkeypatch.setattr(service, "filter_relevant_evidence", lambda rows: rows)
+    generations = {"left": "gen-a", "right": "gen-b"}
+
+    result = service.search_comparison_chunks_for_documents(
+        "u", ["left", "right"], original, per_document_keep=1,
+        index_generations=generations, document_filenames={"left": "a.pdf", "right": "b.pdf"},
+    )
+
+    overview.assert_called_once_with("u", ["left", "right"], generations)
+    assert planner.call_args.args[1][0]["opening"] == "Trial A abstract"
+    assert [call.args[1:] for call in retrieve.call_args_list] == [
+        ("left", focused, 8, "gen-a"), ("left", original, 8, "gen-a"),
+        ("right", original, 8, "gen-b"),
+    ]
+    assert [call.args[0] for call in rerank.call_args_list] == [focused, original]
+    assert [source["chunk_id"] for source in result["sources"]] == ["left-2", "right-2"]
+    trace = result["comparison_trace"]["left"]
+    assert [row["chunk_id"] for row in trace["candidates"]] == ["left-1", "left-2"]
+    assert [row["chunk_id"] for row in trace["reranked"]] == ["left-2", "left-1"]
+    assert trace["selected_chunk_ids"] == ["left-2"]
+
+
+def test_milvus_fuses_child_routes_once_before_parent_deduplication(monkeypatch):
+    document = {"_id": "doc", "active_review_index": {"generation_id": "gen"}}
+
+    def hit(child_id, parent_id, page):
+        return {"entity": {
+            "chunk_id": child_id, "parent_id": parent_id, "document_id": "doc",
+            "generation_id": "gen", "text": child_id, "page_start": page,
+            "page_end": page, "source_anchors": [{"page": page}],
+        }}
+
+    client = Mock()
+    client.search.side_effect = [
+        [[hit("dense-child", "parent-1", 1), hit("shared-child", "parent-1", 2)]],
+        [[hit("shared-child", "parent-1", 2), hit("sparse-child", "parent-2", 3)]],
+    ]
+    parents = Mock()
+    parents.find.return_value = [
+        {"_id": parent_id, "document_id": "doc", "generation_id": "gen",
+         "position": position, "section_path": [], "text": f"Context {position}"}
+        for position, parent_id in enumerate(("parent-1", "parent-2"))
+    ]
+    monkeypatch.setattr(service, "RETRIEVAL_MODE", "milvus")
+    monkeypatch.setattr(service, "active_reviews", Mock(return_value=[document]))
+    monkeypatch.setattr(service, "get_embedding", Mock(return_value=[0.1]))
+    monkeypatch.setattr(review.milvus, "connect", Mock(return_value=client))
+    monkeypatch.setattr(review, "read_database", Mock(return_value={"pdf_review_parent_chunks": parents}))
+    fuse = Mock(wraps=service.reciprocal_rank_fusion)
+    monkeypatch.setattr(service, "reciprocal_rank_fusion", fuse)
+
+    results = service.retrieve_candidate_chunks_for_documents("owner", ["doc"], "query", 2, {"doc": "gen"})
+
+    assert [row["chunk_id"] for row in results] == ["parent-1", "parent-2"]
+    assert results[0]["文本块"] == "Context 0"
+    assert results[0]["rerank_text"] == "shared-child"
+    assert results[0]["元数据"]["source_anchors"] == [{"page": 2}]
+    assert results[0]["retrieval_sources"] == ["dense", "sparse"]
+    assert results[1]["retrieval_routes"] == ["sparse"]
+    assert [(call.kwargs["anns_field"], call.kwargs["limit"]) for call in client.search.call_args_list] == [
+        ("dense", 20), ("sparse", 20),
+    ]
+    fuse.assert_called_once()
+    assert set(fuse.call_args.args[0]) == {"dense", "sparse"}
 
 
 def test_dense_mode_does_not_call_sparse_retrieval(monkeypatch):
